@@ -49,6 +49,70 @@ func parseClock(_ text: String) -> Int? {
     return parts[0] * 60 + parts[1]
 }
 
+func runCommand(_ path: String, _ arguments: [String]) -> String? {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: path)
+    p.arguments = arguments
+    let pipe = Pipe()
+    p.standardOutput = pipe
+    p.standardError = Pipe()
+    guard (try? p.run()) != nil else { return nil }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    return String(data: data, encoding: .utf8)
+}
+
+func isAdminAccount(_ name: String) -> Bool {
+    let out = runCommand("/usr/bin/dsmemberutil", ["checkmembership", "-U", name, "-G", "admin"]) ?? ""
+    return out.contains("is a member")
+}
+
+/// Comptes locaux « humains » du Mac (uid >= 501).
+func localUserAccounts() -> [(name: String, fullName: String, isAdmin: Bool)] {
+    guard let out = runCommand("/usr/bin/dscl", [".", "-list", "/Users", "UniqueID"]) else { return [] }
+    var accounts: [(String, String, Bool)] = []
+    for line in out.split(separator: "\n") {
+        let parts = line.split(separator: " ", omittingEmptySubsequences: true)
+        guard parts.count >= 2, let uid = Int(parts.last!), uid >= 501 else { continue }
+        let name = String(parts[0])
+        var fullName = ""
+        if let pw = getpwnam(name), let gecos = pw.pointee.pw_gecos {
+            fullName = String(cString: gecos)
+        }
+        accounts.append((name, fullName, isAdminAccount(name)))
+    }
+    return accounts.sorted { $0.0 < $1.0 }
+}
+
+/// Menu interactif : choisir le compte de l'enfant parmi les comptes du Mac.
+func selectChildAccount() -> String {
+    let accounts = localUserAccounts()
+    guard !accounts.isEmpty else { fail("aucun compte utilisateur trouvé") }
+    print("Quel compte faut-il surveiller ?")
+    let currentUser = ProcessInfo.processInfo.environment["SUDO_USER"] ?? NSUserName()
+    for (i, account) in accounts.enumerated() {
+        var tags: [String] = []
+        if !account.fullName.isEmpty && account.fullName != account.name { tags.append(account.fullName) }
+        if account.isAdmin { tags.append("admin") }
+        if account.name == currentUser { tags.append("vous") }
+        let suffix = tags.isEmpty ? "" : "  (\(tags.joined(separator: ", ")))"
+        print("  \(i + 1). \(account.name)\(suffix)")
+    }
+    print("Numéro : ", terminator: "")
+    guard let line = readLine(), let index = Int(line.trimmingCharacters(in: .whitespaces)),
+          (1...accounts.count).contains(index) else {
+        fail("choix invalide")
+    }
+    let chosen = accounts[index - 1]
+    if chosen.isAdmin {
+        print("⚠️  « \(chosen.name) » est ADMINISTRATEUR : il pourra désinstaller TimeLock.")
+        print("   Rétrogradez-le en compte standard (Réglages Système > Utilisateurs et groupes).")
+        print("   Continuer quand même ? (o/N) : ", terminator: "")
+        guard readLine()?.lowercased() == "o" else { fail("abandonné — rétrogradez le compte puis relancez") }
+    }
+    return chosen.name
+}
+
 func loadConfigOrFail() -> TLConfig {
     guard let data = try? Data(contentsOf: TLPaths.configFile),
           let cfg = try? JSONDecoder().decode(TLConfig.self, from: data) else {
@@ -108,7 +172,8 @@ func printHelp() {
     timelockctl — TimeLock, contrôle du temps d'écran
 
     Configuration (sudo requis) :
-      sudo timelockctl init --child <compte> [--semaine <durée>] [--weekend <durée>]
+      sudo timelockctl init [--child <compte>] [--semaine <durée>] [--weekend <durée>]
+                            (sans --child, un menu propose les comptes du Mac)
       sudo timelockctl set-quota <jour|semaine|weekend|tous> <durée>   ex : set-quota semaine 2h
       sudo timelockctl set-curfew <HH:MM> <HH:MM> | off                ex : set-curfew 07:30 20:30
       sudo timelockctl set-code
@@ -155,7 +220,8 @@ case "init":
         }
         i += 1
     }
-    guard let childUser = child, !childUser.isEmpty else { fail("précisez --child <compte_enfant>") }
+    let childUser = child ?? selectChildAccount()
+    guard !childUser.isEmpty else { fail("compte vide") }
     guard getpwnam(childUser) != nil else { fail("le compte macOS « \(childUser) » n'existe pas") }
     let code = promptNewCode()
     let cfg = TLConfig(childUsername: childUser,

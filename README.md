@@ -29,8 +29,11 @@ déjà le mot de passe d'un compte admin — pour un enfant, c'est suffisant san
 
 ```bash
 sudo scripts/install.sh
-sudo timelockctl init --child <compte_enfant> --semaine 2h --weekend 3h
+sudo timelockctl init --semaine 2h --weekend 3h
 ```
+
+`init` affiche un menu des comptes du Mac (avec mention admin/vous) pour choisir
+l'enfant surveillé ; `--child <compte>` permet de le passer directement.
 
 Le Bouclier démarre à la prochaine connexion de l'enfant.
 
