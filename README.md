@@ -20,8 +20,10 @@ fiable (voir `docs/adr/0001`). Vocabulaire du projet : `GLOSSARY.md`.
 ## Prérequis (non négociables)
 
 1. L'enfant a son **propre compte macOS standard** (non-administrateur).
-2. Le parent est le **seul administrateur** du Mac.
-3. FileVault activé et mot de passe admin solide (protège le mode Recovery).
+2. Le parent est le **seul administrateur** du Mac, avec un mot de passe solide.
+
+Optionnel : activer FileVault durcit encore le mode Recovery, mais le Recovery exige
+déjà le mot de passe d'un compte admin — pour un enfant, c'est suffisant sans.
 
 ## Installation
 
