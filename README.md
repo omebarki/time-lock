@@ -1,0 +1,65 @@
+# TimeLock
+
+Contrôle parental du temps d'écran pour le Mac d'un enfant : **quota journalier** +
+**couvre-feu**, appliqués par un verrouillage plein écran que seul le **code parent**
+peut lever. Construit parce que Temps d'écran d'Apple ne verrouillait pas de façon
+fiable (voir `docs/adr/0001`). Vocabulaire du projet : `GLOSSARY.md`.
+
+## Architecture
+
+- **Gardien** (`timelockd`) — LaunchDaemon **root**, intuable depuis un compte standard.
+  Compte le temps actif (session de l'enfant au premier plan + activité clavier/souris
+  < 4 min, via IOKit), applique quota/couvre-feu, vérifie le code parent (SHA-256 salé,
+  5 essais puis 5 min de blocage), détecte les redémarrages non vus (mode sans échec).
+- **Bouclier** (`timelock-agent`) — LaunchAgent dans la session de l'enfant. Pure
+  interface : préavis (10/5 min restantes) et écran-bouclier plein écran (niveau
+  shielding, mode kiosque) avec saisie du code parent. **Fail-closed** : si l'enfant
+  le tue, le Gardien ferme sa session de force après ~75 s.
+- **timelockctl** — outil en ligne de commande du parent.
+
+## Prérequis (non négociables)
+
+1. L'enfant a son **propre compte macOS standard** (non-administrateur).
+2. Le parent est le **seul administrateur** du Mac.
+3. FileVault activé et mot de passe admin solide (protège le mode Recovery).
+
+## Installation
+
+```bash
+sudo scripts/install.sh
+sudo timelockctl init --child <compte_enfant> --semaine 2h --weekend 3h
+```
+
+Le Bouclier démarre à la prochaine connexion de l'enfant.
+
+## Usage quotidien (depuis votre session)
+
+```bash
+timelockctl status                      # où en est-on aujourd'hui
+sudo timelockctl set-quota semaine 1h30 # quotas : mon…sun | semaine | weekend | tous
+sudo timelockctl set-curfew 07:30 20:30 # autorisé entre ces heures, verrouillé sinon
+timelockctl extend 30                   # rallonge (code parent demandé)
+timelockctl unlock-today                # tout débloquer jusqu'à minuit (code parent)
+timelockctl lock-now                    # verrouiller immédiatement
+sudo timelockctl set-code               # changer le code parent
+```
+
+Sur l'écran-bouclier (chez l'enfant), vous pouvez aussi taper le code parent
+directement : rallonge 15/30/60 min, déblocage du jour, ou simple déverrouillage.
+
+## Limites connues et assumées
+
+- **Mode sans échec** : macOS n'y charge pas les daemons tiers (limite commune à tout
+  le marché, Qustodio inclus). Parade : au redémarrage suivant, le Gardien compte les
+  boots via `last reboot` ; s'il en a raté un → « contournement suspecté », session
+  verrouillée jusqu'au code parent.
+- Le temps passé à la fenêtre de connexion ou en veille ne compte pas ; l'inactivité
+  de plus de 4 minutes ne compte pas non plus.
+- Si l'enfant devient admin (ou connaît votre mot de passe), tout est contournable —
+  c'est vrai de n'importe quelle solution.
+
+## Désinstallation
+
+```bash
+sudo scripts/uninstall.sh
+```
