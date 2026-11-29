@@ -16,6 +16,7 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
             button.action = #selector(iconClicked)
         }
         statusItem = item
+        NSApp.mainMenu = Self.keyboardMenu()
         apply(nil)
 
         dashboard.onStatusChanged = { [weak self] status in self?.apply(status) }
@@ -27,7 +28,7 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func iconClicked() {
-        dashboard.toggle()
+        dashboard.toggle(anchor: statusItem?.button?.window?.frame)
         poll()
     }
 
@@ -60,6 +61,22 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
             button.title = " \(remaining)"
             button.toolTip = "TimeLock — \(status.childUser) : il reste \(remaining) aujourd'hui"
         }
+    }
+
+    /// Une app sans barre de menus n'a aucun raccourci clavier : ce menu, jamais affiché,
+    /// rend ⌘V (coller le code parent), ⌘C, ⌘X, ⌘A et ⌘W à la fenêtre et à ses feuilles.
+    private static func keyboardMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Fermer", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        menu.addItem(withTitle: "Couper", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        menu.addItem(withTitle: "Copier", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        menu.addItem(withTitle: "Coller", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: "Tout sélectionner", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let root = NSMenu()
+        let item = NSMenuItem()
+        item.submenu = menu
+        root.addItem(item)
+        return root
     }
 
     private static func symbol(_ name: String) -> NSImage? {

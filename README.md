@@ -67,10 +67,13 @@ récent met à jour sans toucher aux réglages ni au code parent.
 L'icône affiche le temps restant du jour (`∞` pendant un déblocage du jour, ⚠ si le
 Gardien ne répond pas). Un clic ouvre la fenêtre, lisible par tous — enfant compris :
 
-- **état du jour** : utilisé, quota, rallonges, restant ;
-- **rallonge** de durée libre (`h:mm`) pour le jour en cours, et annulation des
-  rallonges du jour ;
-- **quotas journaliers** des 7 jours de la semaine, en `h:mm` (de `0:00` à `24:00`).
+- **état du jour** : le temps restant en grand, l'état (libre, verrouillé et pourquoi,
+  débloqué) et une jauge du temps actif — pleine pour l'utilisé, hachurée pour les
+  rallonges ;
+- **rallonge** pour le jour en cours : `+ 0:15`, `+ 0:30`, `+ 1:00` en un clic ou une
+  autre durée en `h:mm`, et annulation des rallonges du jour ;
+- **quotas journaliers** des 7 jours de la semaine, en `h:mm` (de `0:00` à `24:00`),
+  à la saisie ou par pas de 15 minutes avec les flèches.
 
 Toute modification demande le **code parent**, à chaque validation ; il n'est jamais
 retenu. Un quota modifié s'applique immédiatement, y compris pour le jour en cours
