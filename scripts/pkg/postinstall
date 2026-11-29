@@ -3,6 +3,7 @@
 set -euo pipefail
 
 DAEMON_PLIST=/Library/LaunchDaemons/com.timelock.daemon.plist
+CONFIG="/Library/Application Support/TimeLock/config.json"
 
 install -d -m 755 "/Library/Application Support/TimeLock"
 
@@ -23,3 +24,12 @@ launchctl print system/com.timelock.daemon >/dev/null
 # Mise à jour : launchd relance Bouclier et Tableau de bord sur les nouveaux binaires.
 pkill -x timelock-agent 2>/dev/null || true
 pkill -x timelock-menu 2>/dev/null || true
+
+# Première installation au double-clic : l'Assistant d'installation s'ouvre par-dessus
+# l'installeur (liste déroulante des comptes du Mac, code parent) et l'installeur attend.
+# Ni lors d'une mise à jour (les réglages et le code parent restent), ni en ligne de
+# commande (`installer -pkg`, qui se termine alors par `sudo timelockctl init`).
+# « Plus tard » ne fait pas échouer l'installation.
+if [[ ! -f "$CONFIG" && -z "${COMMAND_LINE_INSTALL:-}" ]]; then
+    /usr/local/libexec/timelock/timelockctl init --assistant || true
+fi

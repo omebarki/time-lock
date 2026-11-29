@@ -18,6 +18,9 @@ fiable (voir `docs/adr/0001`). Vocabulaire du projet : `GLOSSARY.md`.
 - **Tableau de bord** (`timelock-menu`) — LaunchAgent dans toute session graphique du
   Mac : icône de barre de menus (sablier + temps restant) et fenêtre de réglage. Pure
   interface elle aussi ; séparée du Bouclier pour que celui-ci reste minimal.
+- **Assistant d'installation** (`timelock-setup`) — la fenêtre que le paquet ouvre à la
+  première installation : liste déroulante des comptes du Mac pour choisir l'enfant
+  surveillé, et code parent. Sans privilège : `timelockctl`, en root, écrit la configuration.
 - **timelockctl** — outil en ligne de commande du parent.
 
 ## Prérequis (non négociables)
@@ -36,7 +39,8 @@ sudo timelockctl init --semaine 2h --weekend 3h
 ```
 
 `init` affiche un menu des comptes du Mac (avec mention admin/vous) pour choisir
-l'enfant surveillé ; `--child <compte>` permet de le passer directement.
+l'enfant surveillé ; `--child <compte>` permet de le passer directement, et
+`--assistant` ouvre à la place la fenêtre de l'Assistant d'installation.
 
 Le Bouclier démarre à la prochaine connexion de l'enfant ; le Tableau de bord apparaît
 dans la barre de menus à la prochaine ouverture de session (la vôtre comme la sienne).
@@ -49,7 +53,19 @@ scripts/package.sh            # → dist/TimeLock-<version>.pkg
 
 Le paquet est autonome : binaires universels (Apple Silicon + Intel, macOS 13 minimum),
 rien à compiler sur le Mac cible. Copiez-le là-bas puis, depuis le compte
-administrateur du parent :
+administrateur du parent, **double-cliquez dessus**. En fin d'installation, l'Assistant
+d'installation s'ouvre par-dessus l'installeur :
+
+- une **liste déroulante** des comptes du Mac (avec mention admin/vous) pour choisir
+  l'enfant surveillé — le premier compte standard autre que le vôtre est proposé, et un
+  compte administrateur déclenche un avertissement ;
+- le **code parent**, saisi deux fois.
+
+Les quotas partent de 2:00 en semaine et 3:00 le week-end, à régler ensuite depuis le
+Tableau de bord. « Plus tard » termine l'installation sans configurer : l'assistant se
+rouvre avec `sudo timelockctl init --assistant`.
+
+Tout au Terminal, sans fenêtre :
 
 ```bash
 sudo installer -pkg TimeLock-<version>.pkg -target /
@@ -60,7 +76,8 @@ Le paquet n'est pas signé par un certificat Developer ID : au double-clic, Gate
 le bloque s'il est arrivé par AirDrop, courriel ou téléchargement (il faut alors passer
 par Réglages Système → Confidentialité et sécurité → « Ouvrir quand même »). La
 commande `installer` ci-dessus n'a pas cette contrainte. Réinstaller un paquet plus
-récent met à jour sans toucher aux réglages ni au code parent.
+récent met à jour sans toucher aux réglages ni au code parent — et sans rouvrir
+l'assistant.
 
 ## Tableau de bord (barre de menus)
 

@@ -10,6 +10,7 @@ let package = Package(
         .executableTarget(name: "timelock-agent", dependencies: ["TimeLockCore"]),
         .executableTarget(name: "timelockctl", dependencies: ["TimeLockCore"]),
         .executableTarget(name: "timelock-menu", dependencies: ["TimeLockCore"]),
+        .executableTarget(name: "timelock-setup", dependencies: ["TimeLockCore"]),
         .testTarget(name: "TimeLockCoreTests", dependencies: ["TimeLockCore"]),
     ]
 )

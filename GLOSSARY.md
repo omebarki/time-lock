@@ -66,6 +66,10 @@ _Avoid_ : agent, app enfant
 L'icône de la barre de menus et sa fenêtre, présentes dans toute session du Mac : elles montrent à tous l'état du jour et les quotas journaliers, et portent, sous code parent, le réglage des quotas et l'octroi des rallonges.
 _Avoid_ : interface graphique, GUI, app, panneau
 
+**Assistant d'installation** :
+La fenêtre que le paquet d'installation ouvre à la première installation, où le parent choisit l'enfant surveillé dans la liste des comptes du Mac et fixe le code parent. Purement de l'interface : il ne configure rien lui-même, c'est `timelockctl` qui écrit la configuration.
+_Avoid_ : wizard, setup, installeur
+
 **Contournement suspecté** :
 L'état déclenché quand le Gardien détecte des redémarrages qu'il n'a pas vus (mode sans échec typiquement) ; le verrouillage persiste jusqu'au code parent.
 _Avoid_ : triche, bypass

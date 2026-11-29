@@ -15,7 +15,7 @@ cd "$(dirname "$0")/.."
 
 VERSION="${1:-1.0.$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
 ARCHS=(arm64 x86_64)
-BINARIES=(timelockd timelock-agent timelock-menu timelockctl)
+BINARIES=(timelockd timelock-agent timelock-menu timelock-setup timelockctl)
 ROOT=".build/pkg/root"
 LIBEXEC="$ROOT/usr/local/libexec/timelock"
 PKG="dist/TimeLock-$VERSION.pkg"
@@ -63,5 +63,8 @@ pkgbuild --quiet \
 echo
 echo "✓ $PKG ($(du -h "$PKG" | cut -f1 | tr -d ' '), $(lipo -archs "$LIBEXEC/timelockd"))"
 echo "  Sur l'autre Mac, depuis le compte administrateur du parent :"
+echo "    double-clic sur le paquet : l'installeur ouvre l'assistant (choix de l'enfant"
+echo "    surveillé dans la liste des comptes, code parent) ;"
+echo "  ou, au Terminal :"
 echo "    sudo installer -pkg TimeLock-$VERSION.pkg -target /"
 echo "    sudo timelockctl init --semaine 2h --weekend 3h"

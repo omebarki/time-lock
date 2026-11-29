@@ -23,9 +23,9 @@ func promptSecret(_ prompt: String) -> String {
 
 func promptNewCode() -> (saltHex: String, hashHex: String) {
     let first = promptSecret("Nouveau code parent : ")
-    guard first.count >= 4 else { fail("4 caractères minimum") }
+    guard first.count >= tlParentCodeMinLength else { fail("\(tlParentCodeMinLength) caractères minimum") }
     let second = promptSecret("Confirmez le code : ")
-    guard first == second else { fail("les deux saisies ne correspondent pas") }
+    if let problem = tlParentCodeProblem(first, confirmation: second) { fail(problem) }
     let salt = tlRandomSaltHex()
     return (salt, tlHashCode(first, saltHex: salt))
 }
@@ -47,54 +47,14 @@ func parseClock(_ text: String) -> Int? {
     return parts[0] * 60 + parts[1]
 }
 
-func runCommand(_ path: String, _ arguments: [String]) -> String? {
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: path)
-    p.arguments = arguments
-    let pipe = Pipe()
-    p.standardOutput = pipe
-    p.standardError = Pipe()
-    guard (try? p.run()) != nil else { return nil }
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    p.waitUntilExit()
-    return String(data: data, encoding: .utf8)
-}
-
-func isAdminAccount(_ name: String) -> Bool {
-    let out = runCommand("/usr/bin/dsmemberutil", ["checkmembership", "-U", name, "-G", "admin"]) ?? ""
-    return out.contains("is a member")
-}
-
-/// Comptes locaux « humains » du Mac (uid >= 501).
-func localUserAccounts() -> [(name: String, fullName: String, isAdmin: Bool)] {
-    guard let out = runCommand("/usr/bin/dscl", [".", "-list", "/Users", "UniqueID"]) else { return [] }
-    var accounts: [(String, String, Bool)] = []
-    for line in out.split(separator: "\n") {
-        let parts = line.split(separator: " ", omittingEmptySubsequences: true)
-        guard parts.count >= 2, let uid = Int(parts.last!), uid >= 501 else { continue }
-        let name = String(parts[0])
-        var fullName = ""
-        if let pw = getpwnam(name), let gecos = pw.pointee.pw_gecos {
-            fullName = String(cString: gecos)
-        }
-        accounts.append((name, fullName, isAdminAccount(name)))
-    }
-    return accounts.sorted { $0.0 < $1.0 }
-}
-
 /// Menu interactif : choisir le compte de l'enfant parmi les comptes du Mac.
 func selectChildAccount() -> String {
-    let accounts = localUserAccounts()
+    let accounts = tlLocalUserAccounts()
     guard !accounts.isEmpty else { fail("aucun compte utilisateur trouvé") }
     print("Quel compte faut-il surveiller ?")
     let currentUser = ProcessInfo.processInfo.environment["SUDO_USER"] ?? NSUserName()
     for (i, account) in accounts.enumerated() {
-        var tags: [String] = []
-        if !account.fullName.isEmpty && account.fullName != account.name { tags.append(account.fullName) }
-        if account.isAdmin { tags.append("admin") }
-        if account.name == currentUser { tags.append("vous") }
-        let suffix = tags.isEmpty ? "" : "  (\(tags.joined(separator: ", ")))"
-        print("  \(i + 1). \(account.name)\(suffix)")
+        print("  \(i + 1). \(account.label(currentUser: currentUser))")
     }
     print("Numéro : ", terminator: "")
     guard let line = readLine(), let index = Int(line.trimmingCharacters(in: .whitespaces)),
@@ -109,6 +69,46 @@ func selectChildAccount() -> String {
         guard readLine()?.lowercased() == "o" else { fail("abandonné — rétrogradez le compte puis relancez") }
     }
     return chosen.name
+}
+
+/// Ouvre l'Assistant d'installation dans la session graphique ouverte et rend ce que le
+/// parent y a choisi. L'assistant tourne sous le compte de cette session, sans privilège :
+/// seul son résultat, revalidé ici, remonte jusqu'à root.
+func runSetupAssistant(weekday: Int, weekend: Int) -> TLSetupResult {
+    let console = try? FileManager.default.attributesOfItem(atPath: "/dev/console")
+    guard let uid = (console?[.ownerAccountID] as? NSNumber)?.uint32Value, uid != 0 else {
+        fail("aucune session graphique ouverte — utilisez : sudo timelockctl init")
+    }
+    // À côté de timelockctl (paquet, dossier de compilation), sinon à son emplacement installé.
+    let sibling = Bundle.main.executableURL?.resolvingSymlinksInPath()
+        .deletingLastPathComponent().appendingPathComponent("timelock-setup").path
+    let installed = "/usr/local/libexec/timelock/timelock-setup"
+    let assistant = sibling.flatMap { FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil } ?? installed
+    guard FileManager.default.isExecutableFile(atPath: assistant) else {
+        fail("assistant introuvable (\(assistant)) — utilisez : sudo timelockctl init")
+    }
+
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    p.arguments = ["asuser", "\(uid)", "/usr/bin/sudo", "-H", "-u", "#\(uid)",
+                   assistant, "\(weekday)", "\(weekend)"]
+    let pipe = Pipe()
+    p.standardOutput = pipe
+    guard (try? p.run()) != nil else { fail("lancement de l'assistant impossible") }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+
+    guard p.terminationStatus == 0 else {
+        if p.terminationStatus == 1 { // « Plus tard » : un choix du parent, pas une erreur
+            print("Configuration reportée — quand vous voudrez : sudo timelockctl init --assistant")
+            exit(1)
+        }
+        fail("l'assistant s'est arrêté (code \(p.terminationStatus))")
+    }
+    guard let result = try? JSONDecoder().decode(TLSetupResult.self, from: data), result.isWellFormed else {
+        fail("réponse de l'assistant invalide")
+    }
+    return result
 }
 
 func loadConfigOrFail() -> TLConfig {
@@ -172,6 +172,9 @@ func printHelp() {
     Configuration (sudo requis) :
       sudo timelockctl init [--child <compte>] [--semaine <durée>] [--weekend <durée>]
                             (sans --child, un menu propose les comptes du Mac)
+      sudo timelockctl init --assistant [--semaine <durée>] [--weekend <durée>]
+                            (la fenêtre du paquet d'installation : liste déroulante des
+                             comptes et code parent)
       sudo timelockctl set-quota <jour|semaine|weekend|tous> <durée>   ex : set-quota semaine 2h
       sudo timelockctl set-curfew <HH:MM> <HH:MM> | off                ex : set-curfew 07:30 20:30
       sudo timelockctl set-code
@@ -199,6 +202,7 @@ switch command {
 case "init":
     requireRoot()
     var child: String?
+    var useAssistant = false
     var weekday = 120
     var weekend = 180
     var i = 1
@@ -206,6 +210,8 @@ case "init":
         switch args[i] {
         case "--child":
             i += 1; child = i < args.count ? args[i] : nil
+        case "--assistant":
+            useAssistant = true
         case "--semaine":
             i += 1
             guard i < args.count, let v = parseDurationMinutes(args[i]) else { fail("durée --semaine invalide") }
@@ -219,10 +225,22 @@ case "init":
         }
         i += 1
     }
-    let childUser = child ?? selectChildAccount()
-    guard !childUser.isEmpty else { fail("compte vide") }
-    guard getpwnam(childUser) != nil else { fail("le compte macOS « \(childUser) » n'existe pas") }
-    let code = promptNewCode()
+    let childUser: String
+    let code: (saltHex: String, hashHex: String)
+    if useAssistant {
+        guard child == nil else { fail("--assistant et --child s'excluent : l'assistant propose les comptes du Mac") }
+        let chosen = runSetupAssistant(weekday: weekday, weekend: weekend)
+        guard getpwnam(chosen.childUsername) != nil else {
+            fail("le compte macOS « \(chosen.childUsername) » n'existe pas")
+        }
+        childUser = chosen.childUsername
+        code = (chosen.parentCodeSaltHex, chosen.parentCodeHashHex)
+    } else {
+        childUser = child ?? selectChildAccount()
+        guard !childUser.isEmpty else { fail("compte vide") }
+        guard getpwnam(childUser) != nil else { fail("le compte macOS « \(childUser) » n'existe pas") }
+        code = promptNewCode()
+    }
     let cfg = TLConfig(childUsername: childUser,
                        quotaMinutes: TLConfig.defaultQuotas(weekday: weekday, weekend: weekend),
                        parentCodeSaltHex: code.saltHex,
