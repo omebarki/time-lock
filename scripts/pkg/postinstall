@@ -1,0 +1,25 @@
+#!/bin/bash
+# Exécuté en root par l'installeur macOS, une fois les fichiers du paquet copiés.
+set -euo pipefail
+
+DAEMON_PLIST=/Library/LaunchDaemons/com.timelock.daemon.plist
+
+install -d -m 755 "/Library/Application Support/TimeLock"
+
+# timelockctl est posé par lien et non par le paquet : un paquet qui contient
+# /usr/local/bin en réécrit propriétaire et droits, ce qui casse Homebrew sur Intel.
+mkdir -p /usr/local/bin
+ln -sf /usr/local/libexec/timelock/timelockctl /usr/local/bin/timelockctl
+
+# (Re)démarrage du Gardien. Après un bootout, launchd peut refuser le bootstrap
+# pendant un instant : on réessaie.
+launchctl bootout system/com.timelock.daemon 2>/dev/null || true
+for _ in 1 2 3 4 5; do
+    launchctl bootstrap system "$DAEMON_PLIST" 2>/dev/null && break
+    sleep 1
+done
+launchctl print system/com.timelock.daemon >/dev/null
+
+# Mise à jour : launchd relance Bouclier et Tableau de bord sur les nouveaux binaires.
+pkill -x timelock-agent 2>/dev/null || true
+pkill -x timelock-menu 2>/dev/null || true

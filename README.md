@@ -41,6 +41,27 @@ l'enfant surveillé ; `--child <compte>` permet de le passer directement.
 Le Bouclier démarre à la prochaine connexion de l'enfant ; le Tableau de bord apparaît
 dans la barre de menus à la prochaine ouverture de session (la vôtre comme la sienne).
 
+### Sur un autre Mac
+
+```bash
+scripts/package.sh            # → dist/TimeLock-<version>.pkg
+```
+
+Le paquet est autonome : binaires universels (Apple Silicon + Intel, macOS 13 minimum),
+rien à compiler sur le Mac cible. Copiez-le là-bas puis, depuis le compte
+administrateur du parent :
+
+```bash
+sudo installer -pkg TimeLock-<version>.pkg -target /
+sudo timelockctl init --semaine 2h --weekend 3h
+```
+
+Le paquet n'est pas signé par un certificat Developer ID : au double-clic, Gatekeeper
+le bloque s'il est arrivé par AirDrop, courriel ou téléchargement (il faut alors passer
+par Réglages Système → Confidentialité et sécurité → « Ouvrir quand même »). La
+commande `installer` ci-dessus n'a pas cette contrainte. Réinstaller un paquet plus
+récent met à jour sans toucher aux réglages ni au code parent.
+
 ## Tableau de bord (barre de menus)
 
 L'icône affiche le temps restant du jour (`∞` pendant un déblocage du jour, ⚠ si le
@@ -95,3 +116,5 @@ swift test
 ```bash
 sudo scripts/uninstall.sh
 ```
+
+Sur un Mac installé par le paquet : `sudo /usr/local/libexec/timelock/uninstall.sh`.
