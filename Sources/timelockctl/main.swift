@@ -5,9 +5,7 @@ import TimeLockCore
 // (le fichier de config appartient à root) ; les commandes d'action passent par
 // le Gardien et demandent le code parent.
 
-let dayKeys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-let dayNamesFR = ["mon": "lundi", "tue": "mardi", "wed": "mercredi", "thu": "jeudi",
-                  "fri": "vendredi", "sat": "samedi", "sun": "dimanche"]
+let dayKeys = tlDayKeys
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("Erreur : \(message)\n".utf8))
@@ -180,6 +178,7 @@ func printHelp() {
 
     Actions (code parent demandé) :
       timelockctl extend <durée>      rallonge, ex : extend 30
+      timelockctl cancel-extend       annule les rallonges du jour
       timelockctl unlock-today        débloque jusqu'à minuit
       timelockctl lock-now            verrouille immédiatement (sans code)
 
@@ -284,6 +283,9 @@ case "extend":
         fail("usage : extend <durée>, ex : extend 30 ou extend 1h")
     }
     sendVerified(action: "extend", minutes: minutes)
+
+case "cancel-extend":
+    sendVerified(action: "cancel-extend")
 
 case "unlock-today":
     sendVerified(action: "day")

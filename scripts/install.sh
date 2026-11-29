@@ -19,11 +19,13 @@ echo "→ Installation des binaires…"
 install -d -m 755 /usr/local/libexec/timelock /usr/local/bin
 install -m 755 "$BIN/timelockd" /usr/local/libexec/timelock/timelockd
 install -m 755 "$BIN/timelock-agent" /usr/local/libexec/timelock/timelock-agent
+install -m 755 "$BIN/timelock-menu" /usr/local/libexec/timelock/timelock-menu
 install -m 755 "$BIN/timelockctl" /usr/local/bin/timelockctl
 
 echo "→ Installation des services launchd…"
 install -m 644 -o root -g wheel launchd/com.timelock.daemon.plist /Library/LaunchDaemons/
 install -m 644 -o root -g wheel launchd/com.timelock.agent.plist /Library/LaunchAgents/
+install -m 644 -o root -g wheel launchd/com.timelock.menu.plist /Library/LaunchAgents/
 install -d -m 755 "/Library/Application Support/TimeLock"
 
 echo "→ Démarrage du Gardien…"
@@ -33,4 +35,5 @@ launchctl bootstrap system /Library/LaunchDaemons/com.timelock.daemon.plist
 echo
 echo "✓ TimeLock installé."
 echo "  Étape suivante : sudo timelockctl init --child <compte_enfant>"
-echo "  (le Bouclier démarrera automatiquement à la prochaine connexion de l'enfant)"
+echo "  (le Bouclier démarrera automatiquement à la prochaine connexion de l'enfant ;"
+echo "   le Tableau de bord apparaîtra dans la barre de menus à la prochaine ouverture de session)"

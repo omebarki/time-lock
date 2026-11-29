@@ -15,6 +15,9 @@ fiable (voir `docs/adr/0001`). Vocabulaire du projet : `GLOSSARY.md`.
   interface : préavis (10/5 min restantes) et écran-bouclier plein écran (niveau
   shielding, mode kiosque) avec saisie du code parent. **Fail-closed** : si l'enfant
   le tue, le Gardien ferme sa session de force après ~75 s.
+- **Tableau de bord** (`timelock-menu`) — LaunchAgent dans toute session graphique du
+  Mac : icône de barre de menus (sablier + temps restant) et fenêtre de réglage. Pure
+  interface elle aussi ; séparée du Bouclier pour que celui-ci reste minimal.
 - **timelockctl** — outil en ligne de commande du parent.
 
 ## Prérequis (non négociables)
@@ -35,22 +38,46 @@ sudo timelockctl init --semaine 2h --weekend 3h
 `init` affiche un menu des comptes du Mac (avec mention admin/vous) pour choisir
 l'enfant surveillé ; `--child <compte>` permet de le passer directement.
 
-Le Bouclier démarre à la prochaine connexion de l'enfant.
+Le Bouclier démarre à la prochaine connexion de l'enfant ; le Tableau de bord apparaît
+dans la barre de menus à la prochaine ouverture de session (la vôtre comme la sienne).
 
-## Usage quotidien (depuis votre session)
+## Tableau de bord (barre de menus)
+
+L'icône affiche le temps restant du jour (`∞` pendant un déblocage du jour, ⚠ si le
+Gardien ne répond pas). Un clic ouvre la fenêtre, lisible par tous — enfant compris :
+
+- **état du jour** : utilisé, quota, rallonges, restant ;
+- **rallonge** de durée libre (`h:mm`) pour le jour en cours, et annulation des
+  rallonges du jour ;
+- **quotas journaliers** des 7 jours de la semaine, en `h:mm` (de `0:00` à `24:00`).
+
+Toute modification demande le **code parent**, à chaque validation ; il n'est jamais
+retenu. Un quota modifié s'applique immédiatement, y compris pour le jour en cours
+(voir `docs/adr/0002`). Régler les quotas ou annuler les rallonges ne lève aucun
+verrouillage en cours.
+
+## Ligne de commande (depuis votre session)
 
 ```bash
 timelockctl status                      # où en est-on aujourd'hui
 sudo timelockctl set-quota semaine 1h30 # quotas : mon…sun | semaine | weekend | tous
 sudo timelockctl set-curfew 07:30 20:30 # autorisé entre ces heures, verrouillé sinon
 timelockctl extend 30                   # rallonge (code parent demandé)
+timelockctl cancel-extend               # annuler les rallonges du jour (code parent)
 timelockctl unlock-today                # tout débloquer jusqu'à minuit (code parent)
 timelockctl lock-now                    # verrouiller immédiatement
 sudo timelockctl set-code               # changer le code parent
 ```
 
 Sur l'écran-bouclier (chez l'enfant), vous pouvez aussi taper le code parent
-directement : rallonge 15/30/60 min, déblocage du jour, ou simple déverrouillage.
+directement : rallonge de 15/30/60 min ou d'une autre durée (`h:mm`), déblocage du
+jour, ou simple déverrouillage.
+
+## Tests
+
+```bash
+swift test
+```
 
 ## Limites connues et assumées
 

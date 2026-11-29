@@ -190,7 +190,8 @@ final class Daemon {
             extensionSeconds: state.extensionSeconds,
             unlockedForDay: state.unlockedForDay,
             bypassSuspected: state.bypassSuspected,
-            warnAtRemainingMinutes: config?.warnAtRemainingMinutes ?? [10, 5]
+            warnAtRemainingMinutes: config?.warnAtRemainingMinutes ?? [10, 5],
+            weeklyQuotaMinutes: config?.quotaMinutes
         )
     }
 
@@ -215,21 +216,60 @@ final class Daemon {
 
         state.failedAttempts = 0
         state.lockoutUntilEpoch = nil
-        // Un code parent valide lève toujours les verrous exceptionnels.
-        state.bypassSuspected = false
-        state.forcedLock = false
 
         switch req.action ?? "clear" {
         case "extend":
-            state.extensionSeconds += max(1, min(req.minutes ?? 15, 24 * 60)) * 60
+            liftExceptionalLocks()
+            let minutes = min(max(req.minutes ?? 15, tlExtensionMinutesRange.lowerBound),
+                              tlExtensionMinutesRange.upperBound)
+            state.extensionSeconds += minutes * 60
         case "day":
+            liftExceptionalLocks()
             state.unlockedForDay = true
         case "clear":
-            break
+            liftExceptionalLocks()
+        case "cancel-extend":
+            // Réglage pur : ne lève aucun verrouillage.
+            state.extensionSeconds = 0
+        case "set-quotas":
+            // Réglage pur : ne lève aucun verrouillage. Le Gardien revalide tout ce qu'il reçoit.
+            guard let quotas = req.quotas, tlQuotasAreValid(quotas) else {
+                saveState(force: true)
+                return TLResponse(ok: false, error: "Quotas invalides")
+            }
+            guard writeQuotas(quotas) else {
+                saveState(force: true)
+                return TLResponse(ok: false, error: "Écriture de la configuration impossible")
+            }
         default:
+            saveState(force: true)
             return TLResponse(ok: false, error: "action inconnue")
         }
         saveState(force: true)
         return TLResponse(ok: true, status: statusPayload())
+    }
+
+    /// Un code parent valide accompagnant une levée (rallonge, déblocage du jour,
+    /// déverrouillage simple) efface le verrouillage immédiat et le contournement suspecté.
+    private func liftExceptionalLocks() {
+        state.bypassSuspected = false
+        state.forcedLock = false
+    }
+
+    /// Écrit les nouveaux quotas dans la configuration (ADR 0002). Repart du fichier
+    /// sur disque pour ne pas écraser un réglage fait entre-temps par `timelockctl`.
+    private func writeQuotas(_ quotas: [String: Int]) -> Bool {
+        let onDisk = (try? Data(contentsOf: TLPaths.configFile))
+            .flatMap { try? JSONDecoder().decode(TLConfig.self, from: $0) }
+        guard var cfg = onDisk ?? config else { return false }
+        cfg.quotaMinutes = quotas
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(cfg),
+              (try? data.write(to: TLPaths.configFile, options: .atomic)) != nil else { return false }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600],
+                                               ofItemAtPath: TLPaths.configFile.path)
+        config = cfg
+        return true
     }
 }

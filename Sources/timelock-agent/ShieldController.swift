@@ -13,6 +13,7 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
     private var currentReason = ""
     private var codeField: NSSecureTextField?
     private var actionPopup: NSPopUpButton?
+    private var durationField: NSTextField?
     private var errorLabel: NSTextField?
     private var messageLabel: NSTextField?
 
@@ -42,6 +43,7 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
         windows.removeAll()
         codeField = nil
         actionPopup = nil
+        durationField = nil
         errorLabel = nil
         messageLabel = nil
         NSApp.presentationOptions = []
@@ -123,10 +125,23 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
             "Rallonge de 15 min",
             "Rallonge de 30 min",
             "Rallonge d'1 heure",
+            "Rallonge — autre durée…",
             "Débloquer toute la journée",
             "Déverrouiller seulement",
         ])
+        popup.target = self
+        popup.action = #selector(actionChanged)
         actionPopup = popup
+
+        let duration = NSTextField(frame: .zero)
+        duration.placeholderString = "Durée h:mm, ex. 0:45"
+        duration.font = .systemFont(ofSize: 16)
+        duration.alignment = .center
+        duration.target = self
+        duration.action = #selector(submit)
+        duration.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        duration.isHidden = true
+        durationField = duration
 
         let button = NSButton(title: "Déverrouiller", target: self, action: #selector(submit))
         button.bezelStyle = .rounded
@@ -138,7 +153,7 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
         error.alignment = .center
         errorLabel = error
 
-        let stack = NSStackView(views: [title, message, hint, field, popup, button, error])
+        let stack = NSStackView(views: [title, message, hint, field, popup, duration, button, error])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 18
@@ -154,15 +169,35 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
 
     // MARK: - Déverrouillage
 
+    private static let customDurationIndex = 3
+
+    @objc private func actionChanged() {
+        let custom = actionPopup?.indexOfSelectedItem == Self.customDurationIndex
+        durationField?.isHidden = !custom
+        if custom, let duration = durationField {
+            duration.window?.makeFirstResponder(duration)
+        }
+    }
+
     @objc private func submit() {
-        guard let code = codeField?.stringValue, !code.isEmpty else { return }
         let action: (String, Int?)
-        switch actionPopup?.indexOfSelectedItem ?? 4 {
+        switch actionPopup?.indexOfSelectedItem ?? 5 {
         case 0: action = ("extend", 15)
         case 1: action = ("extend", 30)
         case 2: action = ("extend", 60)
-        case 3: action = ("day", nil)
+        case Self.customDurationIndex:
+            guard let minutes = tlParseHM(durationField?.stringValue ?? ""),
+                  tlExtensionMinutesRange.contains(minutes) else {
+                errorLabel?.stringValue = "Durée invalide — format h:mm, de 0:01 à 24:00"
+                return
+            }
+            action = ("extend", minutes)
+        case 4: action = ("day", nil)
         default: action = ("clear", nil)
+        }
+        guard let code = codeField?.stringValue, !code.isEmpty else {
+            if let field = codeField { field.window?.makeFirstResponder(field) }
+            return
         }
         errorLabel?.stringValue = "…"
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in

@@ -72,18 +72,23 @@ public struct TLState: Codable {
 
 public struct TLRequest: Codable {
     public var cmd: String            // "status" | "verify" | "lock-now" | "reload"
-    public var role: String?          // "agent" | "ctl"
+    public var role: String?          // "agent" | "ctl" | "menu"
     public var code: String?
-    public var action: String?        // "extend" | "day" | "clear"
+    /// "extend" | "day" | "clear" lèvent aussi les verrouillages exceptionnels ;
+    /// "set-quotas" | "cancel-extend" ne lèvent rien.
+    public var action: String?
     public var minutes: Int?
+    /// Pour "set-quotas" : les 7 quotas journaliers en minutes, clés "mon"..."sun".
+    public var quotas: [String: Int]?
 
     public init(cmd: String, role: String? = nil, code: String? = nil,
-                action: String? = nil, minutes: Int? = nil) {
+                action: String? = nil, minutes: Int? = nil, quotas: [String: Int]? = nil) {
         self.cmd = cmd
         self.role = role
         self.code = code
         self.action = action
         self.minutes = minutes
+        self.quotas = quotas
     }
 }
 
@@ -98,10 +103,13 @@ public struct TLStatusPayload: Codable {
     public var unlockedForDay: Bool
     public var bypassSuspected: Bool
     public var warnAtRemainingMinutes: [Int]
+    /// Les 7 quotas journaliers en minutes, clés "mon"..."sun" (nil si non configuré).
+    public var weeklyQuotaMinutes: [String: Int]?
 
     public init(childUser: String, blocked: Bool, reason: String?, remainingSeconds: Int,
                 usedSeconds: Int, quotaSeconds: Int, extensionSeconds: Int,
-                unlockedForDay: Bool, bypassSuspected: Bool, warnAtRemainingMinutes: [Int]) {
+                unlockedForDay: Bool, bypassSuspected: Bool, warnAtRemainingMinutes: [Int],
+                weeklyQuotaMinutes: [String: Int]? = nil) {
         self.childUser = childUser
         self.blocked = blocked
         self.reason = reason
@@ -112,6 +120,7 @@ public struct TLStatusPayload: Codable {
         self.unlockedForDay = unlockedForDay
         self.bypassSuspected = bypassSuspected
         self.warnAtRemainingMinutes = warnAtRemainingMinutes
+        self.weeklyQuotaMinutes = weeklyQuotaMinutes
     }
 }
 
