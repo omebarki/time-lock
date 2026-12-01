@@ -1,35 +1,39 @@
 # TimeLock
 
-Contrôle parental du temps d'écran pour le Mac d'un enfant : **quota journalier** +
-**couvre-feu**, appliqués par un verrouillage plein écran que seul le **code parent**
-peut lever. Construit parce que Temps d'écran d'Apple ne verrouillait pas de façon
-fiable (voir `docs/adr/0001`). Vocabulaire du projet : `GLOSSARY.md`.
+**English** · [Français](README.fr.md)
+
+Parental screen-time control for a child's Mac: a **daily quota** plus a **curfew**,
+enforced by a full-screen lock that only the **parent code** can lift. Built because
+Apple's Screen Time did not lock reliably (see `docs/adr/0001`). Project vocabulary:
+`GLOSSARY.md` (the glossary and the ADRs are written in French).
 
 ## Architecture
 
-- **Gardien** (`timelockd`) — LaunchDaemon **root**, intuable depuis un compte standard.
-  Compte le temps actif (session de l'enfant au premier plan + activité clavier/souris
-  < 4 min, via IOKit), applique quota/couvre-feu, vérifie le code parent (SHA-256 salé,
-  5 essais puis 5 min de blocage), détecte les redémarrages non vus (mode sans échec).
-- **Bouclier** (`timelock-agent`) — LaunchAgent dans la session de l'enfant. Pure
-  interface : préavis (10/5 min restantes) et écran-bouclier plein écran (niveau
-  shielding, mode kiosque) avec saisie du code parent. **Fail-closed** : si l'enfant
-  le tue, le Gardien ferme sa session de force après ~75 s.
-- **Tableau de bord** (`timelock-menu`) — LaunchAgent dans toute session graphique du
-  Mac : icône de barre de menus (sablier + temps restant) et fenêtre de réglage. Pure
-  interface elle aussi ; séparée du Bouclier pour que celui-ci reste minimal.
-- **Assistant d'installation** (`timelock-setup`) — la fenêtre que le paquet ouvre à la
-  première installation : liste déroulante des comptes du Mac pour choisir l'enfant
-  surveillé, et code parent. Sans privilège : `timelockctl`, en root, écrit la configuration.
-- **timelockctl** — outil en ligne de commande du parent.
+- **Guardian** (`timelockd`) — a **root** LaunchDaemon that a standard account cannot
+  kill. It counts active time (the child's session in the foreground + keyboard/mouse
+  activity within the last 4 min, via IOKit), enforces the quota and the curfew, checks
+  the parent code (salted SHA-256, 5 attempts then a 5-minute lockout), and detects
+  restarts it did not see (safe mode).
+- **Shield** (`timelock-agent`) — a LaunchAgent in the child's session. Pure interface:
+  warnings (10/5 min left) and the full-screen shield screen (shielding window level,
+  kiosk mode) where the parent code is entered. **Fail-closed**: if the child kills it,
+  the Guardian force-closes their session after ~75 s.
+- **Dashboard** (`timelock-menu`) — a LaunchAgent in every graphical session on the Mac:
+  a menu bar icon (hourglass + time left) and a settings window. Pure interface too;
+  kept separate from the Shield so that the Shield stays minimal.
+- **Setup assistant** (`timelock-setup`) — the window the package opens on first
+  installation: a drop-down list of the Mac's accounts to choose the supervised child,
+  and the parent code. Unprivileged: `timelockctl`, running as root, writes the
+  configuration.
+- **timelockctl** — the parent's command-line tool.
 
-## Prérequis (non négociables)
+## Requirements (non-negotiable)
 
-1. L'enfant a son **propre compte macOS standard** (non-administrateur).
-2. Le parent est le **seul administrateur** du Mac, avec un mot de passe solide.
+1. The child has their **own standard macOS account** (non-administrator).
+2. The parent is the **only administrator** of the Mac, with a strong password.
 
-Optionnel : activer FileVault durcit encore le mode Recovery, mais le Recovery exige
-déjà le mot de passe d'un compte admin — pour un enfant, c'est suffisant sans.
+Optional: turning on FileVault hardens Recovery mode further, but Recovery already
+requires an administrator account's password — for a child, that is enough without it.
 
 ## Installation
 
@@ -38,111 +42,110 @@ sudo scripts/install.sh
 sudo timelockctl init --weekdays 2h --weekend 3h
 ```
 
-`init` affiche un menu des comptes du Mac (avec mention admin/vous) pour choisir
-l'enfant surveillé ; `--child <compte>` permet de le passer directement, et
-`--assistant` ouvre à la place la fenêtre de l'Assistant d'installation.
+`init` shows a menu of the Mac's accounts (tagged admin/you) to choose the supervised
+child; `--child <account>` passes it directly, and `--assistant` opens the Setup
+assistant window instead.
 
-Le Bouclier démarre à la prochaine connexion de l'enfant ; le Tableau de bord apparaît
-dans la barre de menus à la prochaine ouverture de session (la vôtre comme la sienne).
+The Shield starts the next time the child logs in; the Dashboard appears in the menu bar
+the next time a session is opened (yours as well as theirs).
 
-### Sur un autre Mac
+### On another Mac
 
 ```bash
 scripts/package.sh            # → dist/TimeLock-<version>.pkg
 ```
 
-Le paquet est autonome : binaires universels (Apple Silicon + Intel, macOS 13 minimum),
-rien à compiler sur le Mac cible. Copiez-le là-bas puis, depuis le compte
-administrateur du parent, **double-cliquez dessus**. En fin d'installation, l'Assistant
-d'installation s'ouvre par-dessus l'installeur :
+The package is self-contained: universal binaries (Apple Silicon + Intel, macOS 13
+minimum), nothing to compile on the target Mac. Copy it there and then, from the
+parent's administrator account, **double-click it**. At the end of the installation,
+the Setup assistant opens on top of the installer:
 
-- une **liste déroulante** des comptes du Mac (avec mention admin/vous) pour choisir
-  l'enfant surveillé — le premier compte standard autre que le vôtre est proposé, et un
-  compte administrateur déclenche un avertissement ;
-- le **code parent**, saisi deux fois.
+- a **drop-down list** of the Mac's accounts (tagged admin/you) to choose the
+  supervised child — the first standard account other than yours is preselected, and an
+  administrator account triggers a warning;
+- the **parent code**, entered twice.
 
-Les quotas partent de 2:00 en semaine et 3:00 le week-end, à régler ensuite depuis le
-Tableau de bord. « Plus tard » termine l'installation sans configurer : l'assistant se
-rouvre avec `sudo timelockctl init --assistant`.
+Quotas start at 2:00 on weekdays and 3:00 on weekends, to be adjusted afterwards from
+the Dashboard. "Later" finishes the installation without setting anything up: the
+assistant reopens with `sudo timelockctl init --assistant`.
 
-Tout au Terminal, sans fenêtre :
+Everything from Terminal, with no window:
 
 ```bash
 sudo installer -pkg TimeLock-<version>.pkg -target /
 sudo timelockctl init --weekdays 2h --weekend 3h
 ```
 
-Le paquet n'est pas signé par un certificat Developer ID : au double-clic, Gatekeeper
-le bloque s'il est arrivé par AirDrop, courriel ou téléchargement (il faut alors passer
-par Réglages Système → Confidentialité et sécurité → « Ouvrir quand même »). La
-commande `installer` ci-dessus n'a pas cette contrainte. Réinstaller un paquet plus
-récent met à jour sans toucher aux réglages ni au code parent — et sans rouvrir
-l'assistant.
+The package is not signed with a Developer ID certificate: on double-click, Gatekeeper
+blocks it if it arrived by AirDrop, email or download (you then have to go through
+System Settings → Privacy & Security → "Open Anyway"). The `installer` command above
+has no such constraint. Reinstalling a newer package updates TimeLock without touching
+the settings or the parent code — and without reopening the assistant.
 
-## Tableau de bord (barre de menus)
+## Dashboard (menu bar)
 
-L'icône affiche le temps restant du jour (`∞` pendant un déblocage du jour, ⚠ si le
-Gardien ne répond pas). Un clic ouvre la fenêtre, lisible par tous — enfant compris :
+The icon shows the time left today (`∞` while unlocked for the day, ⚠ if the Guardian
+is not responding). A click opens the window, readable by everyone — the child included:
 
-- **état du jour** : le temps restant en grand, l'état (libre, verrouillé et pourquoi,
-  débloqué) et une jauge du temps actif — pleine pour l'utilisé, hachurée pour les
-  rallonges ;
-- **rallonge** pour le jour en cours : `+ 0:15`, `+ 0:30`, `+ 1:00` en un clic ou une
-  autre durée en `h:mm`, et annulation des rallonges du jour ;
-- **quotas journaliers** des 7 jours de la semaine, en `h:mm` (de `0:00` à `24:00`),
-  à la saisie ou par pas de 15 minutes avec les flèches.
+- **today's state**: the time left in large type, the state (free, locked and why,
+  unlocked) and a gauge of active time — solid for what has been used, hatched for
+  extra time;
+- **extra time** for the current day: `+ 0:15`, `+ 0:30`, `+ 1:00` in one click or
+  another duration in `h:mm`, and cancelling the day's extra time;
+- **daily quotas** for the 7 days of the week, in `h:mm` (from `0:00` to `24:00`),
+  typed in or in 15-minute steps with the arrows.
 
-Toute modification demande le **code parent**, à chaque validation ; il n'est jamais
-retenu. Un quota modifié s'applique immédiatement, y compris pour le jour en cours
-(voir `docs/adr/0002`). Régler les quotas ou annuler les rallonges ne lève aucun
-verrouillage en cours.
+Every change asks for the **parent code**, each time it is confirmed; it is never
+remembered. A changed quota applies immediately, including for the current day (see
+`docs/adr/0002`). Adjusting the quotas or cancelling extra time does not lift a lock
+that is in effect.
 
-## Langues
+## Languages
 
-Le Bouclier, le Tableau de bord et l'Assistant d'installation parlent **français, anglais
-et espagnol**. Chacun suit la langue de la session qui l'affiche (Réglages Système >
-Général > Langue et région) : l'enfant surveillé et le parent peuvent donc ne pas lire
-TimeLock dans la même langue. Une session réglée sur une autre langue passe à la suivante
-de sa liste que TimeLock connaît, sinon à l'anglais.
+The Shield, the Dashboard and the Setup assistant speak **French, English and
+Spanish**. Each one follows the language of the session displaying it (System Settings >
+General > Language & Region): the supervised child and the parent may therefore not read
+TimeLock in the same language. A session set to another language falls back to the next
+one in its list that TimeLock knows, otherwise to English.
 
-`timelockctl` aussi : son aide, ses questions et ses messages suivent la langue du compte
-qui tape la commande — y compris sous `sudo`, où c'est la langue de ce compte qui compte,
-pas celle de root. Ce qui se tape, en revanche, ne se traduit pas : commandes, options et
-mots-clés (`set-quota`, `--weekdays`, `all`…) sont en anglais dans les trois langues.
+So does `timelockctl`: its help, its prompts and its messages follow the language of the
+account typing the command — including under `sudo`, where it is that account's language
+that counts, not root's. What you type, however, is not translated: commands, options
+and keywords (`set-quota`, `--weekdays`, `all`…) are in English in all three languages.
 
-Le paquet d'installation aussi : ses écrans d'accueil et de fin existent dans les trois
-langues (`scripts/pkg/resources/<langue>.lproj`), et l'installeur de macOS choisit selon la
-langue de la session du parent, avec l'anglais pour repli.
+So does the installation package: its welcome and conclusion screens exist in all three
+languages (`scripts/pkg/resources/<language>.lproj`), and the macOS installer picks one
+according to the language of the parent's session, falling back to English.
 
-Pour essayer une langue sans toucher aux réglages :
+To try a language without touching the settings:
 
 ```bash
 swift run timelock-menu -AppleLanguages '(es)'
 swift run timelockctl -AppleLanguages '(es)' help
 ```
 
-Les textes vivent dans `Sources/TimeLockCore/Localization/` : pour chaque langue, un
-fichier pour les interfaces graphiques (protocole `TLStrings`) et un pour la ligne de
-commande (protocole `TLCommandLineStrings`) — un texte manquant ne compile pas. Ajouter
-une langue, c'est ces deux fichiers, un cas dans `TLLanguage` et un dossier `.lproj` pour
-le paquet. Le vocabulaire traduit est fixé dans `GLOSSARY.md`.
+The strings live in `Sources/TimeLockCore/Localization/`: for each language, one file
+for the graphical interfaces (`TLStrings` protocol) and one for the command line
+(`TLCommandLineStrings` protocol) — a missing string does not compile. Adding a language
+means those two files, a case in `TLLanguage` and an `.lproj` folder for the package.
+The translated vocabulary is fixed in `GLOSSARY.md`.
 
-## Ligne de commande (depuis votre session)
+## Command line (from your session)
 
 ```bash
-timelockctl status                       # où en est-on aujourd'hui
-sudo timelockctl set-quota weekdays 1h30 # quotas : mon…sun | weekdays | weekend | all
-sudo timelockctl set-curfew 07:30 20:30  # autorisé entre ces heures, verrouillé sinon
-timelockctl extend 30                    # rallonge (code parent demandé)
-timelockctl cancel-extend                # annuler les rallonges du jour (code parent)
-timelockctl unlock-today                 # tout débloquer jusqu'à minuit (code parent)
-timelockctl lock-now                     # verrouiller immédiatement
-sudo timelockctl set-code                # changer le code parent
+timelockctl status                       # where things stand today
+sudo timelockctl set-quota weekdays 1h30 # quotas: mon…sun | weekdays | weekend | all
+sudo timelockctl set-curfew 07:30 20:30  # allowed between these hours, locked otherwise
+timelockctl extend 30                    # extra time (asks for the parent code)
+timelockctl cancel-extend                # cancel the day's extra time (parent code)
+timelockctl unlock-today                 # unlock everything until midnight (parent code)
+timelockctl lock-now                     # lock immediately
+sudo timelockctl set-code                # change the parent code
 ```
 
-Sur l'écran-bouclier (chez l'enfant), vous pouvez aussi taper le code parent
-directement : rallonge de 15/30/60 min ou d'une autre durée (`h:mm`), déblocage du
-jour, ou simple déverrouillage.
+On the shield screen (in the child's session), you can also type the parent code
+directly: 15/30/60 min of extra time or another duration (`h:mm`), unlock for the day,
+or a plain unlock.
 
 ## Tests
 
@@ -150,21 +153,21 @@ jour, ou simple déverrouillage.
 swift test
 ```
 
-## Limites connues et assumées
+## Known and accepted limitations
 
-- **Mode sans échec** : macOS n'y charge pas les daemons tiers (limite commune à tout
-  le marché, Qustodio inclus). Parade : au redémarrage suivant, le Gardien compte les
-  boots via `last reboot` ; s'il en a raté un → « contournement suspecté », session
-  verrouillée jusqu'au code parent.
-- Le temps passé à la fenêtre de connexion ou en veille ne compte pas ; l'inactivité
-  de plus de 4 minutes ne compte pas non plus.
-- Si l'enfant devient admin (ou connaît votre mot de passe), tout est contournable —
-  c'est vrai de n'importe quelle solution.
+- **Safe mode**: macOS does not load third-party daemons there (a limitation shared by
+  the whole market, Qustodio included). Countermeasure: on the next restart, the
+  Guardian counts boots via `last reboot`; if it missed one → "suspected bypass", and
+  the session stays locked until the parent code is entered.
+- Time spent at the login window or asleep does not count; neither does inactivity of
+  more than 4 minutes.
+- If the child becomes an administrator (or knows your password), everything can be
+  bypassed — that is true of any solution.
 
-## Désinstallation
+## Uninstallation
 
 ```bash
 sudo scripts/uninstall.sh
 ```
 
-Sur un Mac installé par le paquet : `sudo /usr/local/libexec/timelock/uninstall.sh`.
+On a Mac installed from the package: `sudo /usr/local/libexec/timelock/uninstall.sh`.
