@@ -34,9 +34,16 @@ public struct TLSetupResult: Codable, Equatable {
     }
 }
 
-/// Pourquoi une saisie de code parent est refusée (nil = acceptée).
-public func tlParentCodeProblem(_ code: String, confirmation: String) -> String? {
-    if code.count < tlParentCodeMinLength { return "\(tlParentCodeMinLength) caractères minimum" }
-    if code != confirmation { return "les deux saisies ne correspondent pas" }
+/// Pourquoi une saisie de code parent est refusée. Le texte est celui de la langue de
+/// l'interface : `TLStrings.parentCodeProblem`.
+public enum TLParentCodeProblem: Equatable {
+    case tooShort
+    case mismatch
+}
+
+/// Ce qui cloche dans une saisie de code parent (nil = acceptée).
+public func tlParentCodeProblem(_ code: String, confirmation: String) -> TLParentCodeProblem? {
+    if code.count < tlParentCodeMinLength { return .tooShort }
+    if code != confirmation { return .mismatch }
     return nil
 }

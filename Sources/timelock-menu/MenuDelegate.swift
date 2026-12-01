@@ -48,18 +48,18 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
         guard let status, !status.childUser.isEmpty else {
             button.image = Self.symbol("exclamationmark.triangle")
             button.title = ""
-            button.toolTip = status == nil ? "TimeLock — le Gardien ne répond pas"
-                                           : "TimeLock — pas encore configuré"
+            button.toolTip = status == nil ? tlStrings.menuTooltipUnreachable
+                                           : tlStrings.menuTooltipNotConfigured
             return
         }
         button.image = Self.symbol("hourglass")
         if status.unlockedForDay {
             button.title = " ∞"
-            button.toolTip = "TimeLock — \(status.childUser) : débloqué pour la journée"
+            button.toolTip = tlStrings.menuTooltipUnlocked(child: status.childUser)
         } else {
             let remaining = tlFormatHM(minutes: status.remainingSeconds / 60)
             button.title = " \(remaining)"
-            button.toolTip = "TimeLock — \(status.childUser) : il reste \(remaining) aujourd'hui"
+            button.toolTip = tlStrings.menuTooltipRemaining(child: status.childUser, hm: remaining)
         }
     }
 
@@ -67,11 +67,11 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
     /// rend ⌘V (coller le code parent), ⌘C, ⌘X, ⌘A et ⌘W à la fenêtre et à ses feuilles.
     private static func keyboardMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Fermer", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        menu.addItem(withTitle: "Couper", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        menu.addItem(withTitle: "Copier", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        menu.addItem(withTitle: "Coller", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        menu.addItem(withTitle: "Tout sélectionner", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        menu.addItem(withTitle: tlStrings.menuClose, action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        menu.addItem(withTitle: tlStrings.menuCut, action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        menu.addItem(withTitle: tlStrings.menuCopy, action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        menu.addItem(withTitle: tlStrings.menuPaste, action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: tlStrings.menuSelectAll, action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let root = NSMenu()
         let item = NSMenuItem()
         item.submenu = menu

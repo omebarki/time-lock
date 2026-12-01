@@ -5,14 +5,19 @@ final class SetupTests: XCTestCase {
     private let parent = TLAccount(name: "omar", fullName: "Omar M.", isAdmin: true)
     private let child = TLAccount(name: "leo", fullName: "Léo M.")
     private let sibling = TLAccount(name: "zoe", fullName: "zoe")
+    private let french = TLLanguage.french.strings
 
     // MARK: Comptes
 
     func testLabelCarriesFullNameAdminAndYou() {
-        XCTAssertEqual(parent.label(currentUser: "omar"), "omar  (Omar M., admin, vous)")
-        XCTAssertEqual(child.label(currentUser: "omar"), "leo  (Léo M.)")
+        XCTAssertEqual(parent.label(currentUser: "omar", strings: french), "omar  (Omar M., admin, vous)")
+        XCTAssertEqual(child.label(currentUser: "omar", strings: french), "leo  (Léo M.)")
         // Un nom complet identique au nom de compte n'apporte rien.
-        XCTAssertEqual(sibling.label(currentUser: "omar"), "zoe")
+        XCTAssertEqual(sibling.label(currentUser: "omar", strings: french), "zoe")
+        XCTAssertEqual(parent.label(currentUser: "omar", strings: TLLanguage.english.strings),
+                       "omar  (Omar M., admin, you)")
+        XCTAssertEqual(parent.label(currentUser: "omar", strings: TLLanguage.spanish.strings),
+                       "omar  (Omar M., admin, tú)")
     }
 
     func testSuggestedChildIsFirstStandardAccountOtherThanInstaller() {
@@ -32,9 +37,12 @@ final class SetupTests: XCTestCase {
 
     func testParentCodeProblem() {
         XCTAssertNil(tlParentCodeProblem("1234", confirmation: "1234"))
-        XCTAssertEqual(tlParentCodeProblem("123", confirmation: "123"), "4 caractères minimum")
-        XCTAssertEqual(tlParentCodeProblem("1234", confirmation: "1235"),
-                       "les deux saisies ne correspondent pas")
+        XCTAssertEqual(tlParentCodeProblem("123", confirmation: "123"), .tooShort)
+        XCTAssertEqual(tlParentCodeProblem("1234", confirmation: "1235"), .mismatch)
+        // Trop court l'emporte : c'est le premier champ qu'il faut corriger.
+        XCTAssertEqual(tlParentCodeProblem("123", confirmation: "1235"), .tooShort)
+        XCTAssertEqual(french.parentCodeProblem(.tooShort), "4 caractères minimum")
+        XCTAssertEqual(french.parentCodeProblem(.mismatch), "les deux saisies ne correspondent pas")
     }
 
     // MARK: Résultat de l'assistant

@@ -3,9 +3,6 @@ import Foundation
 /// Jours de la semaine, dans l'ordre d'affichage (clés de `TLConfig.quotaMinutes`).
 public let tlDayKeys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
-public let tlDayNamesFR = ["mon": "lundi", "tue": "mardi", "wed": "mercredi", "thu": "jeudi",
-                           "fri": "vendredi", "sat": "samedi", "sun": "dimanche"]
-
 /// Bornes d'un quota journalier, en minutes (0:00 = jour interdit, 24:00 = illimité de fait).
 public let tlQuotaMinutesRange = 0...(24 * 60)
 /// Bornes d'une rallonge, en minutes.

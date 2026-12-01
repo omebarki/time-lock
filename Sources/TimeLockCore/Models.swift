@@ -124,15 +124,44 @@ public struct TLStatusPayload: Codable {
     }
 }
 
+/// Pourquoi le Gardien refuse une demande. Le Gardien (root) n'a pas de langue : il envoie
+/// ce code, et chaque interface l'écrit dans la sienne (`TLStrings.guardianFailure`).
+public enum TLErrorCode: String, CaseIterable {
+    case notConfigured = "not-configured"
+    case tooManyAttempts = "too-many-attempts"
+    case wrongCode = "wrong-code"
+    case invalidQuotas = "invalid-quotas"
+    case configWriteFailed = "config-write-failed"
+    case unknownAction = "unknown-action"
+    case unknownCommand = "unknown-command"
+}
+
 public struct TLResponse: Codable {
     public var ok: Bool
+    /// Le refus en français, pour `timelockctl` et les interfaces d'une version antérieure.
     public var error: String?
+    /// La valeur d'un `TLErrorCode`. Une chaîne sur le fil : un code inconnu d'une interface
+    /// plus ancienne ne doit pas l'empêcher de lire la réponse.
+    public var errorCode: String?
+    /// Pour "too-many-attempts" : le temps de blocage restant.
+    public var retryAfterSeconds: Int?
     public var status: TLStatusPayload?
 
-    public init(ok: Bool, error: String? = nil, status: TLStatusPayload? = nil) {
+    public init(ok: Bool, error: String? = nil, errorCode: String? = nil,
+                retryAfterSeconds: Int? = nil, status: TLStatusPayload? = nil) {
         self.ok = ok
         self.error = error
+        self.errorCode = errorCode
+        self.retryAfterSeconds = retryAfterSeconds
         self.status = status
+    }
+
+    /// Un refus du Gardien : son code, et le même refus en français.
+    public static func failure(_ code: TLErrorCode, retryAfterSeconds: Int? = nil) -> TLResponse {
+        TLResponse(ok: false,
+                   error: TLLanguage.french.strings.guardianError(code, retryAfterSeconds: retryAfterSeconds ?? 0),
+                   errorCode: code.rawValue,
+                   retryAfterSeconds: retryAfterSeconds)
     }
 }
 

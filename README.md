@@ -97,6 +97,25 @@ retenu. Un quota modifié s'applique immédiatement, y compris pour le jour en c
 (voir `docs/adr/0002`). Régler les quotas ou annuler les rallonges ne lève aucun
 verrouillage en cours.
 
+## Langues
+
+Le Bouclier, le Tableau de bord et l'Assistant d'installation parlent **français, anglais
+et espagnol**. Chacun suit la langue de la session qui l'affiche (Réglages Système >
+Général > Langue et région) : l'enfant surveillé et le parent peuvent donc ne pas lire
+TimeLock dans la même langue. Une session réglée sur une autre langue passe à la suivante
+de sa liste que TimeLock connaît, sinon à l'anglais. `timelockctl` reste en français.
+
+Pour essayer une langue sans toucher aux réglages :
+
+```bash
+swift run timelock-menu -AppleLanguages '(es)'
+```
+
+Les textes vivent dans `Sources/TimeLockCore/Localization/` : un fichier par langue, tous
+tenus de répondre au protocole `TLStrings` (un texte manquant ne compile pas). Ajouter une
+langue, c'est un fichier de plus et un cas dans `TLLanguage`. Le vocabulaire traduit est
+fixé dans `GLOSSARY.md`.
+
 ## Ligne de commande (depuis votre session)
 
 ```bash

@@ -15,6 +15,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         static let contentWidth = width - 2 * margin
         static let zoneWidth = contentWidth - 2 * zonePadding
         static let fieldWidth: CGFloat = 66
+        static let dayWidth: CGFloat = 76
     }
 
     private enum Feedback {
@@ -53,11 +54,11 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
     private let allowedLabel = NSTextField(labelWithString: "")
     private var presetButtons: [NSButton] = []
     private let extensionField = NSTextField(frame: .zero)
-    private let grantButton = NSButton(title: "Accorder…", target: nil, action: nil)
-    private let cancelButton = NSButton(title: "Annuler les rallonges…", target: nil, action: nil)
+    private let grantButton = NSButton(title: tlStrings.dashGrant, target: nil, action: nil)
+    private let cancelButton = NSButton(title: tlStrings.dashCancelExtensions, target: nil, action: nil)
     private var quotaRows: [String: QuotaRow] = [:]
-    private let revertButton = NSButton(title: "Rétablir", target: nil, action: nil)
-    private let saveButton = NSButton(title: "Enregistrer…", target: nil, action: nil)
+    private let revertButton = NSButton(title: tlStrings.dashRevert, target: nil, action: nil)
+    private let saveButton = NSButton(title: tlStrings.dashSave, target: nil, action: nil)
     private let feedbackIcon = NSImageView()
     private let feedbackLabel = NSTextField(wrappingLabelWithString: " ")
 
@@ -203,7 +204,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         lock.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)
         lock.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
         lock.contentTintColor = .secondaryLabelColor
-        let notice = NSTextField(labelWithString: "Le code parent est demandé à chaque validation.")
+        let notice = NSTextField(labelWithString: tlStrings.dashCodeNotice)
         notice.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         notice.textColor = .secondaryLabelColor
         let header = NSStackView(views: [lock, notice])
@@ -215,7 +216,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         cancelButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         cancelButton.target = self
         cancelButton.action = #selector(cancelExtensions)
-        let extensionTitle = NSStackView(views: [Self.sectionTitle("Rallonge"), Self.spacer(), cancelButton])
+        let extensionTitle = NSStackView(views: [Self.sectionTitle(tlStrings.dashExtensionTitle), Self.spacer(), cancelButton])
         extensionTitle.orientation = .horizontal
         extensionTitle.heightAnchor.constraint(equalToConstant: 20).isActive = true
 
@@ -224,7 +225,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
                                   target: self, action: #selector(grantPreset(_:)))
             button.tag = minutes
             button.font = digits
-            button.setAccessibilityLabel("Accorder une rallonge de \(tlFormatHM(minutes: minutes))")
+            button.setAccessibilityLabel(tlStrings.dashGrantExtension(hm: tlFormatHM(minutes: minutes)))
             return button
         }
         let presets = NSStackView(views: presetButtons)
@@ -240,11 +241,11 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         extensionField.target = self
         extensionField.action = #selector(grantCustom)
         (extensionField.cell as? NSTextFieldCell)?.sendsActionOnEndEditing = false
-        extensionField.setAccessibilityLabel("Autre durée de rallonge, au format h:mm")
+        extensionField.setAccessibilityLabel(tlStrings.dashOtherDurationAccessibility)
         extensionField.widthAnchor.constraint(equalToConstant: Layout.fieldWidth).isActive = true
         grantButton.target = self
         grantButton.action = #selector(grantCustom)
-        let custom = NSStackView(views: [NSTextField(labelWithString: "Autre durée"),
+        let custom = NSStackView(views: [NSTextField(labelWithString: tlStrings.dashOtherDuration),
                                          extensionField, grantButton, Self.spacer()])
         custom.orientation = .horizontal
         custom.spacing = 8
@@ -254,11 +255,16 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         separator.boxType = .separator
 
         // Quotas journaliers
+        // La colonne des jours s'élargit pour le plus long, en gras (aujourd'hui), de la langue.
+        let todayFont = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        let dayWidth = tlDayKeys
+            .map { (tlStrings.dayLabel($0) as NSString).size(withAttributes: [.font: todayFont]).width }
+            .reduce(Layout.dayWidth) { max($0, $1.rounded(.up) + 4) }
         var rows: [NSView] = []
         for key in tlDayKeys {
-            let name = (tlDayNamesFR[key] ?? key).capitalized
-            let label = NSTextField(labelWithString: name)
-            label.widthAnchor.constraint(equalToConstant: 76).isActive = true
+            let day = tlStrings.dayName(key)
+            let label = NSTextField(labelWithString: tlStrings.dayLabel(key))
+            label.widthAnchor.constraint(equalToConstant: dayWidth).isActive = true
 
             let bar = QuotaBarView()
             bar.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -269,7 +275,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
             field.font = digits
             field.bezelStyle = .roundedBezel
             field.delegate = self
-            field.setAccessibilityLabel("Quota du \(tlDayNamesFR[key] ?? key), au format h:mm")
+            field.setAccessibilityLabel(tlStrings.dashQuotaFieldAccessibility(day: day))
             field.widthAnchor.constraint(equalToConstant: Layout.fieldWidth).isActive = true
 
             // Le curseur ne garde aucune valeur : il indique seulement le sens du clic.
@@ -280,7 +286,8 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
             stepper.integerValue = 1
             stepper.target = self
             stepper.action = #selector(stepQuota(_:))
-            stepper.setAccessibilityLabel("Quota du \(tlDayNamesFR[key] ?? key), par pas de 15 minutes")
+            stepper.setAccessibilityLabel(
+                tlStrings.dashQuotaStepperAccessibility(day: day, stepMinutes: Self.quotaStepMinutes))
 
             quotaRows[key] = QuotaRow(label: label, bar: bar, field: field, stepper: stepper)
             let row = NSStackView(views: [label, bar, field, stepper])
@@ -305,7 +312,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         footer.spacing = 8
 
         let stack = NSStackView(views: [header, extensionTitle, presets, custom, separator,
-                                        Self.sectionTitle("Quotas journaliers"), week, footer])
+                                        Self.sectionTitle(tlStrings.dashQuotasTitle), week, footer])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
@@ -378,7 +385,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
                                                     weight: isToday ? .semibold : .regular)
             quotaRows[key]?.bar.isToday = isToday
         }
-        captionLabel.stringValue = "Temps restant ce \(tlDayNamesFR[todayKey] ?? todayKey)"
+        captionLabel.stringValue = tlStrings.dashRemainingCaption(day: tlStrings.dayName(todayKey))
 
         guard let status, !status.childUser.isEmpty else {
             window?.title = "TimeLock"
@@ -386,14 +393,15 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
             remainingLabel.font = Self.remainingFont(.light)
             remainingLabel.textColor = .tertiaryLabelColor
             showState(.preavis, symbol: "exclamationmark.triangle.fill",
-                      title: status == nil ? "Sans réponse" : "Non configuré", detail: "")
+                      title: status == nil ? tlStrings.dashStateNoAnswer : tlStrings.dashStateNotConfigured,
+                      detail: "")
             gauge.tone = .indisponible
             gauge.usedSeconds = 0
             gauge.quotaSeconds = 0
             gauge.extensionSeconds = 0
             usedLabel.attributedStringValue = Self.legend(
-                status == nil ? "Le Gardien ne répond pas."
-                              : "À faire dans le Terminal : sudo timelockctl init",
+                status == nil ? tlStrings.guardianUnreachable + "."
+                              : tlStrings.dashNotConfiguredHint,
                 value: nil)
             allowedLabel.stringValue = ""
             setControlsEnabled(false)
@@ -414,12 +422,12 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         gauge.quotaSeconds = status.quotaSeconds
         gauge.extensionSeconds = status.extensionSeconds
 
-        usedLabel.attributedStringValue = Self.legend("Utilisé ", value: hm(status.usedSeconds))
+        usedLabel.attributedStringValue = Self.legend(tlStrings.dashUsedPrefix, value: hm(status.usedSeconds))
         let allowed = hm(status.quotaSeconds + status.extensionSeconds)
         allowedLabel.stringValue = status.extensionSeconds > 0
-            ? "sur \(allowed), dont \(hm(status.extensionSeconds)) de rallonge"
-            : "sur \(allowed)"
-        cancelButton.title = "Annuler les \(hm(status.extensionSeconds)) du jour…"
+            ? tlStrings.dashAllowed(hm: allowed, extensionHM: hm(status.extensionSeconds))
+            : tlStrings.dashAllowed(hm: allowed)
+        cancelButton.title = tlStrings.dashCancelExtensions(hm: hm(status.extensionSeconds))
 
         if !quotasDirty, let weekly = status.weeklyQuotaMinutes {
             for key in tlDayKeys {
@@ -441,17 +449,16 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
 
     private func showState(of status: TLStatusPayload, tone: DashboardTone) {
         if status.unlockedForDay {
-            showState(tone, symbol: "lock.open.fill", title: "Débloqué", detail: "pour la journée")
+            showState(tone, symbol: "lock.open.fill", title: tlStrings.dashStateUnlocked,
+                      detail: tlStrings.dashStateUnlockedDetail)
         } else if status.blocked {
-            let reasons = ["quota": "quota épuisé", "curfew": "couvre-feu",
-                           "bypass": "contournement suspecté", "locked": "verrouillage immédiat"]
-            showState(tone, symbol: "lock.fill", title: "Verrouillé",
-                      detail: reasons[status.reason ?? ""] ?? "raison inconnue")
+            showState(tone, symbol: "lock.fill", title: tlStrings.dashStateLocked,
+                      detail: tlStrings.dashLockReason(status.reason))
         } else if tone == .preavis {
-            showState(tone, symbol: "hourglass.bottomhalf.filled", title: "Libre",
-                      detail: "quota bientôt épuisé")
+            showState(tone, symbol: "hourglass.bottomhalf.filled", title: tlStrings.dashStateFree,
+                      detail: tlStrings.dashStateFreeSoonDetail)
         } else {
-            showState(tone, symbol: "hourglass", title: "Libre", detail: "")
+            showState(tone, symbol: "hourglass", title: tlStrings.dashStateFree, detail: "")
         }
     }
 
@@ -552,7 +559,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
         guard let minutes = tlParseHM(extensionField.stringValue),
               tlExtensionMinutesRange.contains(minutes) else {
             extensionField.textColor = .systemRed
-            show(.error("Autre durée : écrivez-la au format h:mm, de 0:01 à 24:00."))
+            show(.error(tlStrings.dashOtherDurationInvalid))
             return
         }
         grantExtension(minutes: minutes)
@@ -560,13 +567,13 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
 
     private func grantExtension(minutes: Int) {
         let label = tlFormatHM(minutes: minutes)
-        askCode(title: "Accorder une rallonge de \(label)", warning: nil) { [weak self] code in
+        askCode(title: tlStrings.dashGrantExtension(hm: label), warning: nil) { [weak self] code in
             self?.send(TLRequest(cmd: "verify", role: "menu", code: code,
                                  action: "extend", minutes: minutes)) { status in
                 self?.extensionField.stringValue = ""
                 return status.blocked
-                    ? .warning("Rallonge de \(label) accordée, mais le verrouillage reste actif (couvre-feu ?).")
-                    : .success("Rallonge de \(label) accordée.")
+                    ? .warning(tlStrings.dashExtensionGrantedStillLocked(hm: label))
+                    : .success(tlStrings.dashExtensionGranted(hm: label))
             }
         }
     }
@@ -574,11 +581,12 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
     @objc private func cancelExtensions() {
         guard let status else { return }
         let lockWarning = wouldLockNow(allowedSeconds: status.quotaSeconds)
-        askCode(title: "Annuler les rallonges du jour (\(tlFormatHM(minutes: status.extensionSeconds / 60)))",
-                warning: lockWarning ? Self.lockWarningText : nil) { [weak self] code in
+        let cancelled = tlFormatHM(minutes: status.extensionSeconds / 60)
+        askCode(title: tlStrings.dashCancelExtensionsTitle(hm: cancelled),
+                warning: lockWarning ? tlStrings.dashLockWarning : nil) { [weak self] code in
             self?.send(TLRequest(cmd: "verify", role: "menu", code: code,
                                  action: "cancel-extend")) { _ in
-                .success("Rallonges du jour annulées.")
+                .success(tlStrings.dashExtensionsCancelled)
             }
         }
     }
@@ -620,36 +628,34 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
             }
         }
         guard !invalid, tlQuotasAreValid(quotas) else {
-            show(.error("Quotas : écrivez chaque durée au format h:mm, de 0:00 à 24:00. Rien n'a été enregistré."))
+            show(.error(tlStrings.dashQuotasInvalid))
             return
         }
         let todayAllowed = (quotas[tlWeekdayKey()] ?? 0) * 60 + (status?.extensionSeconds ?? 0)
-        askCode(title: "Enregistrer les quotas journaliers",
-                warning: wouldLockNow(allowedSeconds: todayAllowed) ? Self.lockWarningText : nil) { [weak self] code in
+        askCode(title: tlStrings.dashSaveQuotasTitle,
+                warning: wouldLockNow(allowedSeconds: todayAllowed) ? tlStrings.dashLockWarning : nil) { [weak self] code in
             self?.send(TLRequest(cmd: "verify", role: "menu", code: code,
                                  action: "set-quotas", quotas: quotas)) { _ in
                 // Les champs redeviennent la référence : le prochain état du Gardien les réécrit.
                 for key in tlDayKeys {
                     self?.savedQuotaTexts[key] = self?.quotaRows[key]?.field.stringValue
                 }
-                return .success("Quotas enregistrés.")
+                return .success(tlStrings.dashQuotasSaved)
             }
         }
     }
-
-    private static let lockWarningText = "⚠️ Ce réglage verrouille l'ordinateur immédiatement."
 
     /// Demande le code parent pour une validation. Le code n'est transmis qu'à `then`, jamais gardé.
     private func askCode(title: String, warning: String?, then: @escaping (String) -> Void) {
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = [warning, "Saisissez le code parent pour valider."]
+        alert.informativeText = [warning, tlStrings.dashAskCode]
             .compactMap { $0 }.joined(separator: "\n\n")
-        alert.addButton(withTitle: "Valider")
-        alert.addButton(withTitle: "Annuler").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: tlStrings.dashValidate)
+        alert.addButton(withTitle: tlStrings.cancel).keyEquivalent = "\u{1b}"
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 230, height: 24))
-        field.placeholderString = "Code parent"
+        field.placeholderString = tlStrings.parentCode
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { response in
@@ -664,7 +670,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
     private func send(_ request: TLRequest, success: @escaping (TLStatusPayload) -> Feedback) {
         busy = true
         setControlsEnabled(false)
-        show(.pending("Envoi au Gardien…"))
+        show(.pending(tlStrings.dashSending))
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let response = tlSendRequest(request)
             DispatchQueue.main.async {
@@ -674,7 +680,7 @@ final class DashboardController: NSObject, NSTextFieldDelegate {
                     self.show(success(newStatus))
                     self.onStatusChanged?(newStatus)
                 } else {
-                    self.show(.error(response?.error ?? "Le Gardien ne répond pas."))
+                    self.show(.error(tlStrings.guardianFailure(response)))
                     self.refresh()
                 }
             }

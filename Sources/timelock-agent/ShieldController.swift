@@ -23,7 +23,7 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
         if isVisible {
             if reason != currentReason {
                 currentReason = reason
-                messageLabel?.stringValue = Self.message(for: reason)
+                messageLabel?.stringValue = tlStrings.shieldMessage(reason: reason)
             }
             return
         }
@@ -82,16 +82,6 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
         }
     }
 
-    private static func message(for reason: String) -> String {
-        switch reason {
-        case "quota": return "Le temps d'écran d'aujourd'hui est épuisé."
-        case "curfew": return "Ce n'est pas l'heure d'utiliser l'ordinateur."
-        case "bypass": return "Un contournement a été détecté.\nL'ordinateur reste verrouillé jusqu'au code parent."
-        case "locked": return "L'ordinateur a été verrouillé par un parent."
-        default: return "Ordinateur verrouillé."
-        }
-    }
-
     private func buildPanel(reason: String, size: NSSize) -> NSView {
         let root = NSView(frame: NSRect(origin: .zero, size: size))
 
@@ -100,19 +90,19 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
         title.textColor = .white
         title.alignment = .center
 
-        let message = NSTextField(wrappingLabelWithString: Self.message(for: reason))
+        let message = NSTextField(wrappingLabelWithString: tlStrings.shieldMessage(reason: reason))
         message.font = .systemFont(ofSize: 22)
         message.textColor = NSColor(calibratedWhite: 0.85, alpha: 1)
         message.alignment = .center
         messageLabel = message
 
-        let hint = NSTextField(labelWithString: "Seul un parent peut déverrouiller :")
+        let hint = NSTextField(labelWithString: tlStrings.shieldHint)
         hint.font = .systemFont(ofSize: 14)
         hint.textColor = NSColor(calibratedWhite: 0.6, alpha: 1)
         hint.alignment = .center
 
         let field = NSSecureTextField(frame: .zero)
-        field.placeholderString = "Code parent"
+        field.placeholderString = tlStrings.parentCode
         field.font = .systemFont(ofSize: 20)
         field.alignment = .center
         field.target = self
@@ -121,20 +111,18 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
         codeField = field
 
         let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.addItems(withTitles: [
-            "Rallonge de 15 min",
-            "Rallonge de 30 min",
-            "Rallonge d'1 heure",
-            "Rallonge — autre durée…",
-            "Débloquer toute la journée",
-            "Déverrouiller seulement",
+        // L'ordre des entrées est celui que `submit` attend.
+        popup.addItems(withTitles: Self.presetMinutes.map { tlStrings.shieldExtend(minutes: $0) } + [
+            tlStrings.shieldExtendCustom,
+            tlStrings.shieldUnlockDay,
+            tlStrings.shieldUnlockOnly,
         ])
         popup.target = self
         popup.action = #selector(actionChanged)
         actionPopup = popup
 
         let duration = NSTextField(frame: .zero)
-        duration.placeholderString = "Durée h:mm, ex. 0:45"
+        duration.placeholderString = tlStrings.shieldDurationPlaceholder
         duration.font = .systemFont(ofSize: 16)
         duration.alignment = .center
         duration.target = self
@@ -143,7 +131,7 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
         duration.isHidden = true
         durationField = duration
 
-        let button = NSButton(title: "Déverrouiller", target: self, action: #selector(submit))
+        let button = NSButton(title: tlStrings.shieldUnlockButton, target: self, action: #selector(submit))
         button.bezelStyle = .rounded
         button.keyEquivalent = "\r"
 
@@ -169,7 +157,8 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
 
     // MARK: - Déverrouillage
 
-    private static let customDurationIndex = 3
+    private static let presetMinutes = [15, 30, 60]
+    private static let customDurationIndex = presetMinutes.count
 
     @objc private func actionChanged() {
         let custom = actionPopup?.indexOfSelectedItem == Self.customDurationIndex
@@ -181,18 +170,17 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
 
     @objc private func submit() {
         let action: (String, Int?)
-        switch actionPopup?.indexOfSelectedItem ?? 5 {
-        case 0: action = ("extend", 15)
-        case 1: action = ("extend", 30)
-        case 2: action = ("extend", 60)
+        switch actionPopup?.indexOfSelectedItem ?? Self.customDurationIndex + 2 {
+        case let preset where Self.presetMinutes.indices.contains(preset):
+            action = ("extend", Self.presetMinutes[preset])
         case Self.customDurationIndex:
             guard let minutes = tlParseHM(durationField?.stringValue ?? ""),
                   tlExtensionMinutesRange.contains(minutes) else {
-                errorLabel?.stringValue = "Durée invalide — format h:mm, de 0:01 à 24:00"
+                errorLabel?.stringValue = tlStrings.shieldInvalidDuration
                 return
             }
             action = ("extend", minutes)
-        case 4: action = ("day", nil)
+        case Self.customDurationIndex + 1: action = ("day", nil)
         default: action = ("clear", nil)
         }
         guard let code = codeField?.stringValue, !code.isEmpty else {
@@ -209,12 +197,12 @@ final class ShieldController: NSObject, NSTextFieldDelegate {
                 if let response, response.ok {
                     if response.status?.blocked == true {
                         // Code accepté mais toujours verrouillé (ex. couvre-feu sans rallonge applicable)
-                        self.errorLabel?.stringValue = "Code accepté — mais le verrouillage reste actif (couvre-feu ?)"
+                        self.errorLabel?.stringValue = tlStrings.shieldStillLocked
                     } else {
                         self.hide()
                     }
                 } else {
-                    self.errorLabel?.stringValue = response?.error ?? "Le Gardien ne répond pas"
+                    self.errorLabel?.stringValue = tlStrings.guardianFailure(response)
                 }
             }
         }

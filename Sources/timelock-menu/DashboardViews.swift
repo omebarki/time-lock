@@ -154,10 +154,10 @@ final class DayGaugeView: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .levelIndicator }
-    override func accessibilityLabel() -> String? { "Temps actif du jour" }
+    override func accessibilityLabel() -> String? { tlStrings.dashGaugeLabel }
     override func accessibilityValue() -> Any? {
         let hm: (Int) -> String = { tlFormatHM(minutes: $0 / 60) }
-        return "\(hm(usedSeconds)) utilisé sur \(hm(quotaSeconds + extensionSeconds))"
+        return tlStrings.dashGaugeValue(usedHM: hm(usedSeconds), allowedHM: hm(quotaSeconds + extensionSeconds))
     }
 }
 

@@ -13,17 +13,17 @@ public struct TLAccount: Equatable {
     }
 
     /// Ce qui distingue le compte dans une liste : nom complet, « admin », « vous ».
-    public func tags(currentUser: String) -> [String] {
+    public func tags(currentUser: String, strings: TLStrings) -> [String] {
         var tags: [String] = []
         if !fullName.isEmpty && fullName != name { tags.append(fullName) }
-        if isAdmin { tags.append("admin") }
-        if name == currentUser { tags.append("vous") }
+        if isAdmin { tags.append(strings.accountTagAdmin) }
+        if name == currentUser { tags.append(strings.accountTagYou) }
         return tags
     }
 
     /// Le libellé du compte dans une liste, ex. « leo  (Léo Martin) ».
-    public func label(currentUser: String) -> String {
-        let tags = tags(currentUser: currentUser)
+    public func label(currentUser: String, strings: TLStrings) -> String {
+        let tags = tags(currentUser: currentUser, strings: strings)
         return tags.isEmpty ? name : "\(name)  (\(tags.joined(separator: ", ")))"
     }
 }

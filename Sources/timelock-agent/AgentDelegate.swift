@@ -58,7 +58,7 @@ final class AgentDelegate: NSObject, NSApplicationDelegate {
         for threshold in status.warnAtRemainingMinutes.sorted(by: >)
         where remainingMinutes <= threshold && !warnedThresholds.contains(threshold) {
             warnedThresholds.insert(threshold)
-            banner.show(text: "⏳ TimeLock — il reste \(remainingMinutes) min d'écran aujourd'hui. Pense à sauvegarder !")
+            banner.show(text: tlStrings.bannerRemaining(minutes: remainingMinutes))
         }
     }
 }

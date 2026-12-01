@@ -21,8 +21,8 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let codeField = NSSecureTextField(frame: .zero)
     private let confirmField = NSSecureTextField(frame: .zero)
     private let errorLabel = NSTextField(wrappingLabelWithString: " ")
-    private let laterButton = NSButton(title: "Plus tard", target: nil, action: nil)
-    private let configureButton = NSButton(title: "Configurer", target: nil, action: nil)
+    private let laterButton = NSButton(title: tlStrings.setupLater, target: nil, action: nil)
+    private let configureButton = NSButton(title: tlStrings.setupConfigure, target: nil, action: nil)
 
     /// L'index de la ligne du formulaire qui porte l'avertissement « compte administrateur ».
     private static let adminWarningRow = 1
@@ -64,27 +64,22 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 26, weight: .medium)
         icon.contentTintColor = .controlAccentColor
 
-        let title = NSTextField(labelWithString: "Configurer TimeLock")
+        let title = NSTextField(labelWithString: tlStrings.setupTitle)
         title.font = .systemFont(ofSize: 20, weight: .semibold)
         let head = NSStackView(views: [icon, title])
         head.orientation = .horizontal
         head.spacing = 10
 
-        let intro = NSTextField(wrappingLabelWithString:
-            "Choisissez le compte de l'enfant dont le temps d'écran sera limité, puis le code "
-            + "parent : lui seul lèvera un verrouillage, accordera une rallonge ou modifiera "
-            + "les quotas.")
+        let intro = NSTextField(wrappingLabelWithString: tlStrings.setupIntro)
         intro.textColor = .secondaryLabelColor
 
-        let quotaNote = NSTextField(wrappingLabelWithString:
-            "Quotas journaliers de départ : \(tlFormatHM(minutes: weekdayMinutes)) en semaine, "
-            + "\(tlFormatHM(minutes: weekendMinutes)) le week-end. Ils se règlent ensuite depuis "
-            + "le Tableau de bord (le sablier de la barre de menus).")
+        let quotaNote = NSTextField(wrappingLabelWithString: tlStrings.setupQuotaNote(
+            weekdayHM: tlFormatHM(minutes: weekdayMinutes), weekendHM: tlFormatHM(minutes: weekendMinutes)))
         quotaNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         quotaNote.textColor = .secondaryLabelColor
 
         errorLabel.textColor = .systemRed
-        errorLabel.setAccessibilityLabel("Erreur de saisie")
+        errorLabel.setAccessibilityLabel(tlStrings.setupErrorAccessibility)
 
         laterButton.target = self
         laterButton.action = #selector(postpone)
@@ -128,7 +123,7 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                               styleMask: [.titled, .closable],
                               backing: .buffered,
                               defer: false)
-        window.title = "TimeLock — installation"
+        window.title = tlStrings.setupWindowTitle
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -141,10 +136,11 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func buildForm() -> NSGridView {
         if tlSuggestedChildIndex(in: accounts, currentUser: currentUser) == nil {
             // Aucun compte ne s'impose : au parent de choisir explicitement.
-            accountPopup.menu?.addItem(NSMenuItem(title: "Choisir un compte…", action: nil, keyEquivalent: ""))
+            accountPopup.menu?.addItem(NSMenuItem(title: tlStrings.setupChooseAccount, action: nil, keyEquivalent: ""))
         }
         for account in accounts {
-            let item = NSMenuItem(title: account.label(currentUser: currentUser), action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: account.label(currentUser: currentUser, strings: tlStrings),
+                                  action: nil, keyEquivalent: "")
             item.representedObject = account.name
             accountPopup.menu?.addItem(item)
         }
@@ -153,21 +149,21 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         accountPopup.target = self
         accountPopup.action = #selector(accountChanged)
-        accountPopup.setAccessibilityLabel("Compte de l'enfant surveillé")
+        accountPopup.setAccessibilityLabel(tlStrings.setupAccountAccessibility)
 
         adminWarning.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         adminWarning.textColor = .systemOrange
 
-        codeField.placeholderString = "\(tlParentCodeMinLength) caractères minimum"
-        codeField.setAccessibilityLabel("Code parent")
-        confirmField.setAccessibilityLabel("Confirmation du code parent")
+        codeField.placeholderString = tlStrings.parentCodeProblem(.tooShort)
+        codeField.setAccessibilityLabel(tlStrings.parentCode)
+        confirmField.setAccessibilityLabel(tlStrings.setupConfirmAccessibility)
 
         let label: (String) -> NSTextField = { NSTextField(labelWithString: $0) }
         let grid = NSGridView(views: [
-            [label("Enfant surveillé :"), accountPopup],
+            [label(tlStrings.setupChildLabel), accountPopup],
             [NSGridCell.emptyContentView, adminWarning],
-            [label("Code parent :"), codeField],
-            [label("Confirmation :"), confirmField],
+            [label(tlStrings.setupCodeLabel), codeField],
+            [label(tlStrings.setupConfirmLabel), confirmField],
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline
@@ -189,9 +185,9 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// rend ⌘V (coller le code parent), ⌘A et ⌘W à la fenêtre.
     private static func keyboardMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Fermer", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        menu.addItem(withTitle: "Coller", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        menu.addItem(withTitle: "Tout sélectionner", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        menu.addItem(withTitle: tlStrings.menuClose, action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        menu.addItem(withTitle: tlStrings.menuPaste, action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: tlStrings.menuSelectAll, action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let root = NSMenu()
         let item = NSMenuItem()
         item.submenu = menu
@@ -204,9 +200,7 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func accountChanged() {
         let isAdmin = selectedAccount?.isAdmin ?? false
         if let account = selectedAccount, isAdmin {
-            adminWarning.stringValue = "⚠️ « \(account.name) » est administrateur : il pourra "
-                + "désinstaller TimeLock. Rétrogradez-le en compte standard (Réglages Système > "
-                + "Utilisateurs et groupes)."
+            adminWarning.stringValue = tlStrings.setupAdminWarning(account: account.name)
         }
         form?.row(at: Self.adminWarningRow).isHidden = !isAdmin
         errorLabel.stringValue = " "
@@ -219,23 +213,22 @@ final class SetupDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func configure() {
         guard let account = selectedAccount else {
-            return show(error: "Choisissez le compte de l'enfant surveillé.", focus: accountPopup)
+            return show(error: tlStrings.setupChooseAccountError, focus: accountPopup)
         }
         let code = codeField.stringValue
         if let problem = tlParentCodeProblem(code, confirmation: confirmField.stringValue) {
-            let tooShort = code.count < tlParentCodeMinLength
-            return show(error: "Code parent : \(problem).", focus: tooShort ? codeField : confirmField)
+            return show(error: tlStrings.setupCodeError(problem: tlStrings.parentCodeProblem(problem)),
+                        focus: problem == .tooShort ? codeField : confirmField)
         }
         guard account.isAdmin, let window else {
             finish(account: account, code: code)
         }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "« \(account.name) » est administrateur"
-        alert.informativeText = "Un compte administrateur peut désinstaller TimeLock : le "
-            + "verrouillage ne tiendra pas. Mieux vaut d'abord le rétrograder en compte standard."
-        alert.addButton(withTitle: "Annuler")
-        alert.addButton(withTitle: "Configurer quand même")
+        alert.messageText = tlStrings.setupAdminAlertTitle(account: account.name)
+        alert.informativeText = tlStrings.setupAdminAlertText
+        alert.addButton(withTitle: tlStrings.cancel)
+        alert.addButton(withTitle: tlStrings.setupConfigureAnyway)
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertSecondButtonReturn {
                 self?.finish(account: account, code: code)

@@ -172,7 +172,7 @@ final class Daemon {
             loadConfig()
             return TLResponse(ok: true, status: statusPayload())
         default:
-            return TLResponse(ok: false, error: "commande inconnue")
+            return .failure(.unknownCommand)
         }
     }
 
@@ -196,12 +196,11 @@ final class Daemon {
     }
 
     private func verify(_ req: TLRequest) -> TLResponse {
-        guard let cfg = config else { return TLResponse(ok: false, error: "non configuré") }
+        guard let cfg = config else { return .failure(.notConfigured) }
         let now = Date().timeIntervalSince1970
 
         if let until = state.lockoutUntilEpoch, now < until {
-            let wait = Int(until - now)
-            return TLResponse(ok: false, error: "Trop d'essais — réessayez dans \(wait) s")
+            return .failure(.tooManyAttempts, retryAfterSeconds: Int(until - now))
         }
         guard let code = req.code,
               tlHashCode(code, saltHex: cfg.parentCodeSaltHex) == cfg.parentCodeHashHex else {
@@ -211,7 +210,7 @@ final class Daemon {
                 state.lockoutUntilEpoch = now + 300
             }
             saveState(force: true)
-            return TLResponse(ok: false, error: "Code incorrect")
+            return .failure(.wrongCode)
         }
 
         state.failedAttempts = 0
@@ -235,15 +234,15 @@ final class Daemon {
             // Réglage pur : ne lève aucun verrouillage. Le Gardien revalide tout ce qu'il reçoit.
             guard let quotas = req.quotas, tlQuotasAreValid(quotas) else {
                 saveState(force: true)
-                return TLResponse(ok: false, error: "Quotas invalides")
+                return .failure(.invalidQuotas)
             }
             guard writeQuotas(quotas) else {
                 saveState(force: true)
-                return TLResponse(ok: false, error: "Écriture de la configuration impossible")
+                return .failure(.configWriteFailed)
             }
         default:
             saveState(force: true)
-            return TLResponse(ok: false, error: "action inconnue")
+            return .failure(.unknownAction)
         }
         saveState(force: true)
         return TLResponse(ok: true, status: statusPayload())

@@ -73,3 +73,27 @@ _Avoid_ : wizard, setup, installeur
 **Contournement suspecté** :
 L'état déclenché quand le Gardien détecte des redémarrages qu'il n'a pas vus (mode sans échec typiquement) ; le verrouillage persiste jusqu'au code parent.
 _Avoid_ : triche, bypass
+
+## Traductions
+
+Les interfaces graphiques existent en français, anglais et espagnol. Un terme du glossaire
+se traduit toujours de la même façon :
+
+| Français | English | Español |
+| --- | --- | --- |
+| Enfant surveillé | Supervised child | Menor supervisado |
+| Parent | Parent | Padre o tutor |
+| Quota journalier | Daily quota | Cuota diaria |
+| Temps actif | Active time | Tiempo activo |
+| Couvre-feu | Curfew | Toque de queda |
+| Verrouillage | Lock | Bloqueo |
+| Verrouillage immédiat | Immediate lock | Bloqueo inmediato |
+| Code parent | Parent code | Código parental |
+| Rallonge | Extra time | Tiempo extra |
+| Déblocage du jour | Unlocked for the day | Desbloqueado por hoy |
+| Gardien | Guardian | Guardián |
+| Tableau de bord | Dashboard | Panel |
+| Contournement suspecté | Suspected bypass | Sospecha de evasión |
+
+En espagnol, l'interface tutoie (comme macOS) et dit « el Mac » plutôt que « ordenador » ou
+« computadora », pour valoir en Espagne comme en Amérique latine.

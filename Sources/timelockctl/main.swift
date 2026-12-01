@@ -6,6 +6,8 @@ import TimeLockCore
 // le Gardien et demandent le code parent.
 
 let dayKeys = tlDayKeys
+/// La ligne de commande reste en français, quelle que soit la langue de la session.
+let french = TLLanguage.french.strings
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("Erreur : \(message)\n".utf8))
@@ -23,9 +25,9 @@ func promptSecret(_ prompt: String) -> String {
 
 func promptNewCode() -> (saltHex: String, hashHex: String) {
     let first = promptSecret("Nouveau code parent : ")
-    guard first.count >= tlParentCodeMinLength else { fail("\(tlParentCodeMinLength) caractères minimum") }
+    guard first.count >= tlParentCodeMinLength else { fail(french.parentCodeProblem(.tooShort)) }
     let second = promptSecret("Confirmez le code : ")
-    if let problem = tlParentCodeProblem(first, confirmation: second) { fail(problem) }
+    if let problem = tlParentCodeProblem(first, confirmation: second) { fail(french.parentCodeProblem(problem)) }
     let salt = tlRandomSaltHex()
     return (salt, tlHashCode(first, saltHex: salt))
 }
@@ -54,7 +56,7 @@ func selectChildAccount() -> String {
     print("Quel compte faut-il surveiller ?")
     let currentUser = ProcessInfo.processInfo.environment["SUDO_USER"] ?? NSUserName()
     for (i, account) in accounts.enumerated() {
-        print("  \(i + 1). \(account.label(currentUser: currentUser))")
+        print("  \(i + 1). \(account.label(currentUser: currentUser, strings: french))")
     }
     print("Numéro : ", terminator: "")
     guard let line = readLine(), let index = Int(line.trimmingCharacters(in: .whitespaces)),
