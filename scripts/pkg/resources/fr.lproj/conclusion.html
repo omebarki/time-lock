@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TimeLock</title>
+<!-- Aucune couleur ici : l'installeur donne au texte celle de son apparence, claire ou sombre. -->
+<style>
+    body { font: 13px/1.45 -apple-system, sans-serif; margin: 12px 16px; }
+    h1 { font-size: 17px; font-weight: 600; margin: 0 0 10px; }
+    p, ul { margin: 0 0 10px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    code { font: 12px Menlo, monospace; }
+</style>
+</head>
+<body>
+<h1>TimeLock est installé</h1>
+<ul>
+    <li>Le Tableau de bord — le sablier de la barre de menus — apparaît à la prochaine
+    ouverture de session, la vôtre comme celle de l'enfant surveillé. Il affiche le temps
+    restant et règle, sous code parent, les quotas journaliers et les rallonges.</li>
+    <li>Le Bouclier démarre à la prochaine connexion de l'enfant surveillé.</li>
+    <li>Si vous avez choisi « Plus tard », terminez la configuration dans le Terminal :<br>
+    <code>sudo timelockctl init --assistant</code></li>
+    <li>Pour désinstaller :<br>
+    <code>sudo /usr/local/libexec/timelock/uninstall.sh</code></li>
+</ul>
+</body>
+</html>

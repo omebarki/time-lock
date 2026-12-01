@@ -3,6 +3,8 @@
 #   scripts/package.sh [version]      → dist/TimeLock-<version>.pkg
 # Sans sudo. Binaires universels (Apple Silicon + Intel), macOS 13 minimum ; le Mac
 # cible n'a besoin ni de Swift ni de Xcode.
+# Les écrans de l'installeur (accueil, fin) sont dans scripts/pkg : distribution.xml et
+# resources/<langue>.lproj, une langue par dossier.
 set -euo pipefail
 umask 022 # les droits du dossier d'assemblage sont ceux qu'aura le Mac cible
 
@@ -18,6 +20,7 @@ ARCHS=(arm64 x86_64)
 BINARIES=(timelockd timelock-agent timelock-menu timelock-setup timelockctl)
 ROOT=".build/pkg/root"
 LIBEXEC="$ROOT/usr/local/libexec/timelock"
+COMPONENTS=".build/pkg/components"
 PKG="dist/TimeLock-$VERSION.pkg"
 
 echo "→ Compilation release (${ARCHS[*]})…"
@@ -31,8 +34,8 @@ swift build -c release "${ARCH_FLAGS[@]}"
 BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)"
 
 echo "→ Assemblage du paquet…"
-rm -rf "$ROOT"
-install -d -m 755 "$LIBEXEC" "$ROOT/Library/LaunchDaemons" "$ROOT/Library/LaunchAgents" dist
+rm -rf "$ROOT" "$COMPONENTS"
+install -d -m 755 "$LIBEXEC" "$ROOT/Library/LaunchDaemons" "$ROOT/Library/LaunchAgents" "$COMPONENTS" dist
 
 for bin in "${BINARIES[@]}"; do
     for arch in "${ARCHS[@]}"; do
@@ -51,13 +54,23 @@ install -m 755 scripts/uninstall.sh "$LIBEXEC/uninstall.sh"
 install -m 644 launchd/com.timelock.daemon.plist "$ROOT/Library/LaunchDaemons/"
 install -m 644 launchd/com.timelock.agent.plist launchd/com.timelock.menu.plist "$ROOT/Library/LaunchAgents/"
 
+# Le paquet de composants (fichiers + postinstall), puis l'archive produit qui l'habille
+# des écrans de l'installeur : accueil et fin en français, anglais et espagnol.
 pkgbuild --quiet \
     --root "$ROOT" \
-    --scripts scripts/pkg \
+    --scripts scripts/pkg/scripts \
     --identifier com.timelock.pkg \
     --version "$VERSION" \
     --ownership recommended \
     --install-location / \
+    "$COMPONENTS/TimeLock-component.pkg"
+
+productbuild --quiet \
+    --distribution scripts/pkg/distribution.xml \
+    --resources scripts/pkg/resources \
+    --package-path "$COMPONENTS" \
+    --identifier com.timelock.installer \
+    --version "$VERSION" \
     "$PKG"
 
 echo

@@ -105,6 +105,10 @@ Général > Langue et région) : l'enfant surveillé et le parent peuvent donc n
 TimeLock dans la même langue. Une session réglée sur une autre langue passe à la suivante
 de sa liste que TimeLock connaît, sinon à l'anglais. `timelockctl` reste en français.
 
+Le paquet d'installation aussi : ses écrans d'accueil et de fin existent dans les trois
+langues (`scripts/pkg/resources/<langue>.lproj`), et l'installeur de macOS choisit selon la
+langue de la session du parent, avec l'anglais pour repli.
+
 Pour essayer une langue sans toucher aux réglages :
 
 ```bash

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TimeLock</title>
+<!-- Aucune couleur ici : l'installeur donne au texte celle de son apparence, claire ou sombre. -->
+<style>
+    body { font: 13px/1.45 -apple-system, sans-serif; margin: 12px 16px; }
+    h1 { font-size: 17px; font-weight: 600; margin: 0 0 10px; }
+    p, ul { margin: 0 0 10px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    code { font: 12px Menlo, monospace; }
+</style>
+</head>
+<body>
+<h1>TimeLock is installed</h1>
+<ul>
+    <li>The Dashboard — the hourglass in the menu bar — appears the next time someone logs
+    in, you or the supervised child. It shows the time left and, with the parent code,
+    adjusts the daily quotas and grants extra time.</li>
+    <li>The Shield starts the next time the supervised child logs in.</li>
+    <li>If you chose “Later”, finish the setup in Terminal:<br>
+    <code>sudo timelockctl init --assistant</code></li>
+    <li>To uninstall:<br>
+    <code>sudo /usr/local/libexec/timelock/uninstall.sh</code></li>
+</ul>
+</body>
+</html>

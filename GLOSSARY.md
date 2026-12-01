@@ -92,6 +92,7 @@ se traduit toujours de la même façon :
 | Rallonge | Extra time | Tiempo extra |
 | Déblocage du jour | Unlocked for the day | Desbloqueado por hoy |
 | Gardien | Guardian | Guardián |
+| Bouclier | Shield | Escudo |
 | Tableau de bord | Dashboard | Panel |
 | Contournement suspecté | Suspected bypass | Sospecha de evasión |
 

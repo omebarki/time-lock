@@ -146,4 +146,36 @@ final class LocalizationTests: XCTestCase {
             XCTAssertFalse(texts.contains(""), "\(language)")
         }
     }
+
+    // MARK: Installeur du paquet
+
+    /// Les écrans de l'installeur macOS ne sont pas du Swift : `scripts/pkg/resources`.
+    private let installerResources = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("scripts/pkg/resources")
+
+    func testInstallerSpeaksExactlyTheInterfaceLanguages() throws {
+        let folders = try FileManager.default.contentsOfDirectory(atPath: installerResources.path)
+            .filter { $0.hasSuffix(".lproj") }
+        XCTAssertEqual(Set(folders), Set(TLLanguage.allCases.map { "\($0.rawValue).lproj" }))
+    }
+
+    func testInstallerPagesExistInEveryLanguage() throws {
+        for language in TLLanguage.allCases {
+            let folder = installerResources.appendingPathComponent("\(language.rawValue).lproj")
+            for page in ["welcome", "conclusion"] {
+                let html = try String(contentsOf: folder.appendingPathComponent("\(page).html"), encoding: .utf8)
+                XCTAssertTrue(html.contains(#"<html lang="\#(language.rawValue)">"#), "\(language) \(page)")
+            }
+        }
+    }
+
+    func testInstallerConclusionNamesTheAssistantButton() throws {
+        // L'écran de fin cite le bouton « Plus tard » de l'Assistant d'installation.
+        for language in TLLanguage.allCases {
+            let page = installerResources.appendingPathComponent("\(language.rawValue).lproj/conclusion.html")
+            let html = try String(contentsOf: page, encoding: .utf8)
+            XCTAssertTrue(html.contains(language.strings.setupLater), "\(language)")
+        }
+    }
 }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les écrans de l'installeur macOS autour du paquet de composants construit par
+     scripts/package.sh. Accueil et fin sont traduits : resources/<langue>.lproj. -->
+<installer-gui-script minSpecVersion="2">
+    <title>TimeLock</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <!-- hostArchitectures : sans arm64, l'installeur réclame Rosetta sur Apple Silicon. -->
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <!-- Le disque de démarrage, rien d'autre : pas d'écran de choix de la destination. -->
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <choices-outline>
+        <line choice="timelock"/>
+    </choices-outline>
+    <choice id="timelock" title="TimeLock">
+        <pkg-ref id="com.timelock.pkg"/>
+    </choice>
+    <pkg-ref id="com.timelock.pkg">TimeLock-component.pkg</pkg-ref>
+</installer-gui-script>
