@@ -84,6 +84,8 @@ the settings or the parent code — and without reopening the assistant.
 
 ## Dashboard (menu bar)
 
+<img src="docs/images/dashboard.png" width="405" alt="The Dashboard, shown in French: the menu bar icon with the time left, and the window with today's state, extra time and the daily quotas">
+
 The icon shows the time left today (`∞` while unlocked for the day, ⚠ if the Guardian
 is not responding). A click opens the window, readable by everyone — the child included:
 

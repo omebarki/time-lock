@@ -83,6 +83,8 @@ l'assistant.
 
 ## Tableau de bord (barre de menus)
 
+<img src="docs/images/dashboard.png" width="405" alt="Le Tableau de bord : l'icône de la barre de menus avec le temps restant, et la fenêtre avec l'état du jour, la rallonge et les quotas journaliers">
+
 L'icône affiche le temps restant du jour (`∞` pendant un déblocage du jour, ⚠ si le
 Gardien ne répond pas). Un clic ouvre la fenêtre, lisible par tous — enfant compris :
 
