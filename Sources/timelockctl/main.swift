@@ -6,28 +6,33 @@ import TimeLockCore
 // le Gardien et demandent le code parent.
 
 let dayKeys = tlDayKeys
-/// La ligne de commande reste en français, quelle que soit la langue de la session.
-let french = TLLanguage.french.strings
+// Ce qui se tape (commandes, options, mots-clés) est en anglais et ne change pas ; ce qui
+// se lit suit la langue du compte qui tape la commande.
+let language = TLLanguage.forCommandLine()
+/// Les textes propres à la ligne de commande.
+let cli = language.commandLineStrings
+/// Les textes partagés avec les interfaces graphiques (code parent, refus du Gardien).
+let ui = language.strings
 
 func fail(_ message: String) -> Never {
-    FileHandle.standardError.write(Data("Erreur : \(message)\n".utf8))
+    FileHandle.standardError.write(Data((cli.error(message) + "\n").utf8))
     exit(1)
 }
 
 func requireRoot() {
-    guard geteuid() == 0 else { fail("cette commande modifie la configuration — lancez-la avec sudo") }
+    guard geteuid() == 0 else { fail(cli.needsRoot) }
 }
 
 func promptSecret(_ prompt: String) -> String {
-    guard let raw = getpass(prompt) else { fail("saisie impossible") }
+    guard let raw = getpass(prompt) else { fail(cli.inputFailed) }
     return String(cString: raw)
 }
 
 func promptNewCode() -> (saltHex: String, hashHex: String) {
-    let first = promptSecret("Nouveau code parent : ")
-    guard first.count >= tlParentCodeMinLength else { fail(french.parentCodeProblem(.tooShort)) }
-    let second = promptSecret("Confirmez le code : ")
-    if let problem = tlParentCodeProblem(first, confirmation: second) { fail(french.parentCodeProblem(problem)) }
+    let first = promptSecret(cli.promptNewCode)
+    guard first.count >= tlParentCodeMinLength else { fail(ui.parentCodeProblem(.tooShort)) }
+    let second = promptSecret(cli.promptConfirmCode)
+    if let problem = tlParentCodeProblem(first, confirmation: second) { fail(ui.parentCodeProblem(problem)) }
     let salt = tlRandomSaltHex()
     return (salt, tlHashCode(first, saltHex: salt))
 }
@@ -52,23 +57,24 @@ func parseClock(_ text: String) -> Int? {
 /// Menu interactif : choisir le compte de l'enfant parmi les comptes du Mac.
 func selectChildAccount() -> String {
     let accounts = tlLocalUserAccounts()
-    guard !accounts.isEmpty else { fail("aucun compte utilisateur trouvé") }
-    print("Quel compte faut-il surveiller ?")
+    guard !accounts.isEmpty else { fail(cli.noAccounts) }
+    print(cli.chooseAccountQuestion)
     let currentUser = ProcessInfo.processInfo.environment["SUDO_USER"] ?? NSUserName()
     for (i, account) in accounts.enumerated() {
-        print("  \(i + 1). \(account.label(currentUser: currentUser, strings: french))")
+        print("  \(i + 1). \(account.label(currentUser: currentUser, strings: ui))")
     }
-    print("Numéro : ", terminator: "")
+    print(cli.promptAccountNumber, terminator: "")
     guard let line = readLine(), let index = Int(line.trimmingCharacters(in: .whitespaces)),
           (1...accounts.count).contains(index) else {
-        fail("choix invalide")
+        fail(cli.invalidChoice)
     }
     let chosen = accounts[index - 1]
     if chosen.isAdmin {
-        print("⚠️  « \(chosen.name) » est ADMINISTRATEUR : il pourra désinstaller TimeLock.")
-        print("   Rétrogradez-le en compte standard (Réglages Système > Utilisateurs et groupes).")
-        print("   Continuer quand même ? (o/N) : ", terminator: "")
-        guard readLine()?.lowercased() == "o" else { fail("abandonné — rétrogradez le compte puis relancez") }
+        print(cli.adminWarning(account: chosen.name))
+        print(cli.promptContinueAnyway, terminator: "")
+        guard readLine()?.trimmingCharacters(in: .whitespaces).lowercased() == cli.yesAnswer else {
+            fail(cli.abortedForAdminAccount)
+        }
     }
     return chosen.name
 }
@@ -79,7 +85,7 @@ func selectChildAccount() -> String {
 func runSetupAssistant(weekday: Int, weekend: Int) -> TLSetupResult {
     let console = try? FileManager.default.attributesOfItem(atPath: "/dev/console")
     guard let uid = (console?[.ownerAccountID] as? NSNumber)?.uint32Value, uid != 0 else {
-        fail("aucune session graphique ouverte — utilisez : sudo timelockctl init")
+        fail(cli.noGraphicalSession)
     }
     // À côté de timelockctl (paquet, dossier de compilation), sinon à son emplacement installé.
     let sibling = Bundle.main.executableURL?.resolvingSymlinksInPath()
@@ -87,7 +93,7 @@ func runSetupAssistant(weekday: Int, weekend: Int) -> TLSetupResult {
     let installed = "/usr/local/libexec/timelock/timelock-setup"
     let assistant = sibling.flatMap { FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil } ?? installed
     guard FileManager.default.isExecutableFile(atPath: assistant) else {
-        fail("assistant introuvable (\(assistant)) — utilisez : sudo timelockctl init")
+        fail(cli.assistantNotFound(path: assistant))
     }
 
     let p = Process()
@@ -96,19 +102,19 @@ func runSetupAssistant(weekday: Int, weekend: Int) -> TLSetupResult {
                    assistant, "\(weekday)", "\(weekend)"]
     let pipe = Pipe()
     p.standardOutput = pipe
-    guard (try? p.run()) != nil else { fail("lancement de l'assistant impossible") }
+    guard (try? p.run()) != nil else { fail(cli.assistantLaunchFailed) }
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
 
     guard p.terminationStatus == 0 else {
         if p.terminationStatus == 1 { // « Plus tard » : un choix du parent, pas une erreur
-            print("Configuration reportée — quand vous voudrez : sudo timelockctl init --assistant")
+            print(cli.setupPostponed)
             exit(1)
         }
-        fail("l'assistant s'est arrêté (code \(p.terminationStatus))")
+        fail(cli.assistantStopped(status: p.terminationStatus))
     }
     guard let result = try? JSONDecoder().decode(TLSetupResult.self, from: data), result.isWellFormed else {
-        fail("réponse de l'assistant invalide")
+        fail(cli.assistantInvalidReply)
     }
     return result
 }
@@ -116,7 +122,7 @@ func runSetupAssistant(weekday: Int, weekend: Int) -> TLSetupResult {
 func loadConfigOrFail() -> TLConfig {
     guard let data = try? Data(contentsOf: TLPaths.configFile),
           let cfg = try? JSONDecoder().decode(TLConfig.self, from: data) else {
-        fail("configuration introuvable — lancez d'abord : sudo timelockctl init --child <compte>")
+        fail(cli.configMissing)
     }
     return cfg
 }
@@ -125,76 +131,71 @@ func saveConfig(_ cfg: TLConfig) {
     try? FileManager.default.createDirectory(at: TLPaths.supportDir, withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    guard let data = try? encoder.encode(cfg) else { fail("encodage impossible") }
+    guard let data = try? encoder.encode(cfg) else { fail(cli.configEncodingFailed) }
     do {
         try data.write(to: TLPaths.configFile, options: .atomic)
     } catch {
-        fail("écriture impossible : \(error.localizedDescription)")
+        fail(cli.configWriteFailed(detail: error.localizedDescription))
     }
     try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: TLPaths.configFile.path)
     _ = tlSendRequest(TLRequest(cmd: "reload", role: "ctl"))
 }
 
 func sendVerified(action: String, minutes: Int? = nil) {
-    let code = promptSecret("Code parent : ")
+    let code = promptSecret(cli.promptParentCode)
     guard let response = tlSendRequest(TLRequest(cmd: "verify", role: "ctl", code: code,
                                                  action: action, minutes: minutes)) else {
-        fail("le Gardien ne répond pas — est-il installé et démarré ?")
+        fail(cli.guardianDown)
     }
-    guard response.ok else { fail(response.error ?? "refusé") }
-    print("✓ Fait.")
+    guard response.ok else { fail(refusal(response)) }
+    print(cli.done)
+}
+
+/// Le refus du Gardien dans la langue de la commande ; celui d'un Gardien d'une version
+/// antérieure, qui n'envoie pas de code, passe tel quel.
+func refusal(_ response: TLResponse) -> String {
+    if let code = response.errorCode.flatMap(TLErrorCode.init(rawValue:)) {
+        return ui.guardianError(code, retryAfterSeconds: response.retryAfterSeconds ?? 0)
+    }
+    return response.error ?? cli.refused
 }
 
 func printStatus() {
     guard let response = tlSendRequest(TLRequest(cmd: "status", role: "ctl")),
           let s = response.status else {
-        fail("le Gardien ne répond pas — est-il installé et démarré ?")
+        fail(cli.guardianDown)
     }
-    print("Enfant surveillé : \(s.childUser.isEmpty ? "(non configuré)" : s.childUser)")
-    print("Aujourd'hui      : \(tlFormatDuration(s.usedSeconds)) utilisées / quota \(tlFormatDuration(s.quotaSeconds))"
-          + (s.extensionSeconds > 0 ? " + rallonges \(tlFormatDuration(s.extensionSeconds))" : ""))
+    print(cli.statusChildLabel + (s.childUser.isEmpty ? cli.statusNotConfigured : s.childUser))
+    print(cli.statusTodayLabel + cli.statusToday(
+        used: tlFormatDuration(s.usedSeconds), quota: tlFormatDuration(s.quotaSeconds),
+        extensions: s.extensionSeconds > 0 ? tlFormatDuration(s.extensionSeconds) : nil))
     if s.unlockedForDay {
-        print("État             : 🔓 débloqué pour la journée")
+        print(cli.statusStateLabel + cli.statusUnlocked)
     } else if s.blocked {
-        let reasons = ["quota": "quota épuisé", "curfew": "couvre-feu",
-                       "bypass": "contournement suspecté", "locked": "verrouillé par le parent"]
-        print("État             : 🔒 verrouillé (\(reasons[s.reason ?? ""] ?? s.reason ?? "?"))")
+        print(cli.statusStateLabel + cli.statusLocked(reason: s.reason))
     } else {
-        print("État             : ✓ libre — il reste \(tlFormatDuration(s.remainingSeconds))")
+        print(cli.statusStateLabel + cli.statusFree(remaining: tlFormatDuration(s.remainingSeconds)))
     }
     if s.bypassSuspected {
-        print("⚠️  Contournement suspecté (redémarrages non vus par le Gardien)")
+        print(cli.statusBypass)
     }
 }
 
 func printHelp() {
-    print("""
-    timelockctl — TimeLock, contrôle du temps d'écran
-
-    Configuration (sudo requis) :
-      sudo timelockctl init [--child <compte>] [--semaine <durée>] [--weekend <durée>]
-                            (sans --child, un menu propose les comptes du Mac)
-      sudo timelockctl init --assistant [--semaine <durée>] [--weekend <durée>]
-                            (la fenêtre du paquet d'installation : liste déroulante des
-                             comptes et code parent)
-      sudo timelockctl set-quota <jour|semaine|weekend|tous> <durée>   ex : set-quota semaine 2h
-      sudo timelockctl set-curfew <HH:MM> <HH:MM> | off                ex : set-curfew 07:30 20:30
-      sudo timelockctl set-code
-
-    Actions (code parent demandé) :
-      timelockctl extend <durée>      rallonge, ex : extend 30
-      timelockctl cancel-extend       annule les rallonges du jour
-      timelockctl unlock-today        débloque jusqu'à minuit
-      timelockctl lock-now            verrouille immédiatement (sans code)
-
-    Consultation :
-      timelockctl status
-
-    Les durées acceptent : 90, 1h30, 2h …   Les jours : mon tue wed thu fri sat sun.
-    """)
+    print(cli.help)
 }
 
-let args = Array(CommandLine.arguments.dropFirst())
+/// Les arguments de la commande, sans le `-AppleLanguages '(es)'` qui force une langue :
+/// celui-là est lu par Foundation (voir `TLLanguage.forCommandLine`).
+func commandArguments() -> [String] {
+    var args = Array(CommandLine.arguments.dropFirst())
+    while let index = args.firstIndex(of: "-AppleLanguages") {
+        args.removeSubrange(index..<min(index + 2, args.count))
+    }
+    return args
+}
+
+let args = commandArguments()
 guard let command = args.first else {
     printHelp()
     exit(0)
@@ -214,33 +215,35 @@ case "init":
             i += 1; child = i < args.count ? args[i] : nil
         case "--assistant":
             useAssistant = true
-        case "--semaine":
+        case "--weekdays":
             i += 1
-            guard i < args.count, let v = parseDurationMinutes(args[i]) else { fail("durée --semaine invalide") }
+            guard i < args.count, let v = parseDurationMinutes(args[i]) else {
+                fail(cli.invalidDuration(option: "--weekdays"))
+            }
             weekday = v
         case "--weekend":
             i += 1
-            guard i < args.count, let v = parseDurationMinutes(args[i]) else { fail("durée --weekend invalide") }
+            guard i < args.count, let v = parseDurationMinutes(args[i]) else {
+                fail(cli.invalidDuration(option: "--weekend"))
+            }
             weekend = v
         default:
-            fail("option inconnue : \(args[i])")
+            fail(cli.unknownOption(args[i]))
         }
         i += 1
     }
     let childUser: String
     let code: (saltHex: String, hashHex: String)
     if useAssistant {
-        guard child == nil else { fail("--assistant et --child s'excluent : l'assistant propose les comptes du Mac") }
+        guard child == nil else { fail(cli.assistantExcludesChild) }
         let chosen = runSetupAssistant(weekday: weekday, weekend: weekend)
-        guard getpwnam(chosen.childUsername) != nil else {
-            fail("le compte macOS « \(chosen.childUsername) » n'existe pas")
-        }
+        guard getpwnam(chosen.childUsername) != nil else { fail(cli.accountMissing(chosen.childUsername)) }
         childUser = chosen.childUsername
         code = (chosen.parentCodeSaltHex, chosen.parentCodeHashHex)
     } else {
         childUser = child ?? selectChildAccount()
-        guard !childUser.isEmpty else { fail("compte vide") }
-        guard getpwnam(childUser) != nil else { fail("le compte macOS « \(childUser) » n'existe pas") }
+        guard !childUser.isEmpty else { fail(cli.emptyAccount) }
+        guard getpwnam(childUser) != nil else { fail(cli.accountMissing(childUser)) }
         code = promptNewCode()
     }
     let cfg = TLConfig(childUsername: childUser,
@@ -248,28 +251,27 @@ case "init":
                        parentCodeSaltHex: code.saltHex,
                        parentCodeHashHex: code.hashHex)
     saveConfig(cfg)
-    print("✓ TimeLock configuré pour « \(childUser) » : \(weekday) min en semaine, \(weekend) min le week-end.")
-    print("  Ajustez avec set-quota / set-curfew. État : timelockctl status")
+    print(cli.initDone(child: childUser, weekdayMinutes: weekday, weekendMinutes: weekend))
 
 case "set-quota":
     requireRoot()
     guard args.count == 3, let minutes = parseDurationMinutes(args[2]) else {
-        fail("usage : set-quota <jour|semaine|weekend|tous> <durée>")
+        fail(cli.usageSetQuota)
     }
     var cfg = loadConfigOrFail()
     let target = args[1].lowercased()
     let keys: [String]
     switch target {
-    case "semaine": keys = ["mon", "tue", "wed", "thu", "fri"]
+    case "weekdays": keys = ["mon", "tue", "wed", "thu", "fri"]
     case "weekend": keys = ["sat", "sun"]
-    case "tous": keys = dayKeys
+    case "all": keys = dayKeys
     default:
-        guard dayKeys.contains(target) else { fail("jour inconnu : \(target) (mon tue wed thu fri sat sun)") }
+        guard dayKeys.contains(target) else { fail(cli.unknownDay(target)) }
         keys = [target]
     }
     for k in keys { cfg.quotaMinutes[k] = minutes }
     saveConfig(cfg)
-    print("✓ Quota \(target) : \(tlFormatDuration(minutes * 60))")
+    print(cli.quotaSet(target: target, duration: tlFormatDuration(minutes * 60)))
 
 case "set-curfew":
     requireRoot()
@@ -278,15 +280,15 @@ case "set-curfew":
         cfg.curfewStartMinutes = nil
         cfg.curfewEndMinutes = nil
         saveConfig(cfg)
-        print("✓ Couvre-feu désactivé")
+        print(cli.curfewOff)
     } else {
         guard args.count == 3, let start = parseClock(args[1]), let end = parseClock(args[2]), start < end else {
-            fail("usage : set-curfew <HH:MM début autorisé> <HH:MM fin autorisée> | off")
+            fail(cli.usageSetCurfew)
         }
         cfg.curfewStartMinutes = start
         cfg.curfewEndMinutes = end
         saveConfig(cfg)
-        print("✓ Ordinateur autorisé de \(args[1]) à \(args[2]), verrouillé en dehors")
+        print(cli.curfewSet(from: args[1], to: args[2]))
     }
 
 case "set-code":
@@ -296,11 +298,11 @@ case "set-code":
     cfg.parentCodeSaltHex = code.saltHex
     cfg.parentCodeHashHex = code.hashHex
     saveConfig(cfg)
-    print("✓ Code parent mis à jour")
+    print(cli.codeUpdated)
 
 case "extend":
     guard args.count == 2, let minutes = parseDurationMinutes(args[1]), minutes > 0 else {
-        fail("usage : extend <durée>, ex : extend 30 ou extend 1h")
+        fail(cli.usageExtend)
     }
     sendVerified(action: "extend", minutes: minutes)
 
@@ -312,9 +314,9 @@ case "unlock-today":
 
 case "lock-now":
     guard let response = tlSendRequest(TLRequest(cmd: "lock-now", role: "ctl")), response.ok else {
-        fail("le Gardien ne répond pas")
+        fail(cli.guardianDown)
     }
-    print("✓ Verrouillé immédiatement (déverrouillage : code parent sur l'écran-bouclier, ou unlock-today)")
+    print(cli.lockedNow)
 
 case "status":
     printStatus()
@@ -324,5 +326,5 @@ case "help", "--help", "-h":
 
 default:
     printHelp()
-    fail("commande inconnue : \(command)")
+    fail(cli.unknownCommand(command))
 }

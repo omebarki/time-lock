@@ -35,7 +35,7 @@ déjà le mot de passe d'un compte admin — pour un enfant, c'est suffisant san
 
 ```bash
 sudo scripts/install.sh
-sudo timelockctl init --semaine 2h --weekend 3h
+sudo timelockctl init --weekdays 2h --weekend 3h
 ```
 
 `init` affiche un menu des comptes du Mac (avec mention admin/vous) pour choisir
@@ -69,7 +69,7 @@ Tout au Terminal, sans fenêtre :
 
 ```bash
 sudo installer -pkg TimeLock-<version>.pkg -target /
-sudo timelockctl init --semaine 2h --weekend 3h
+sudo timelockctl init --weekdays 2h --weekend 3h
 ```
 
 Le paquet n'est pas signé par un certificat Developer ID : au double-clic, Gatekeeper
@@ -103,7 +103,12 @@ Le Bouclier, le Tableau de bord et l'Assistant d'installation parlent **françai
 et espagnol**. Chacun suit la langue de la session qui l'affiche (Réglages Système >
 Général > Langue et région) : l'enfant surveillé et le parent peuvent donc ne pas lire
 TimeLock dans la même langue. Une session réglée sur une autre langue passe à la suivante
-de sa liste que TimeLock connaît, sinon à l'anglais. `timelockctl` reste en français.
+de sa liste que TimeLock connaît, sinon à l'anglais.
+
+`timelockctl` aussi : son aide, ses questions et ses messages suivent la langue du compte
+qui tape la commande — y compris sous `sudo`, où c'est la langue de ce compte qui compte,
+pas celle de root. Ce qui se tape, en revanche, ne se traduit pas : commandes, options et
+mots-clés (`set-quota`, `--weekdays`, `all`…) sont en anglais dans les trois langues.
 
 Le paquet d'installation aussi : ses écrans d'accueil et de fin existent dans les trois
 langues (`scripts/pkg/resources/<langue>.lproj`), et l'installeur de macOS choisit selon la
@@ -113,24 +118,26 @@ Pour essayer une langue sans toucher aux réglages :
 
 ```bash
 swift run timelock-menu -AppleLanguages '(es)'
+swift run timelockctl -AppleLanguages '(es)' help
 ```
 
-Les textes vivent dans `Sources/TimeLockCore/Localization/` : un fichier par langue, tous
-tenus de répondre au protocole `TLStrings` (un texte manquant ne compile pas). Ajouter une
-langue, c'est un fichier de plus et un cas dans `TLLanguage`. Le vocabulaire traduit est
-fixé dans `GLOSSARY.md`.
+Les textes vivent dans `Sources/TimeLockCore/Localization/` : pour chaque langue, un
+fichier pour les interfaces graphiques (protocole `TLStrings`) et un pour la ligne de
+commande (protocole `TLCommandLineStrings`) — un texte manquant ne compile pas. Ajouter
+une langue, c'est ces deux fichiers, un cas dans `TLLanguage` et un dossier `.lproj` pour
+le paquet. Le vocabulaire traduit est fixé dans `GLOSSARY.md`.
 
 ## Ligne de commande (depuis votre session)
 
 ```bash
-timelockctl status                      # où en est-on aujourd'hui
-sudo timelockctl set-quota semaine 1h30 # quotas : mon…sun | semaine | weekend | tous
-sudo timelockctl set-curfew 07:30 20:30 # autorisé entre ces heures, verrouillé sinon
-timelockctl extend 30                   # rallonge (code parent demandé)
-timelockctl cancel-extend               # annuler les rallonges du jour (code parent)
-timelockctl unlock-today                # tout débloquer jusqu'à minuit (code parent)
-timelockctl lock-now                    # verrouiller immédiatement
-sudo timelockctl set-code               # changer le code parent
+timelockctl status                       # où en est-on aujourd'hui
+sudo timelockctl set-quota weekdays 1h30 # quotas : mon…sun | weekdays | weekend | all
+sudo timelockctl set-curfew 07:30 20:30  # autorisé entre ces heures, verrouillé sinon
+timelockctl extend 30                    # rallonge (code parent demandé)
+timelockctl cancel-extend                # annuler les rallonges du jour (code parent)
+timelockctl unlock-today                 # tout débloquer jusqu'à minuit (code parent)
+timelockctl lock-now                     # verrouiller immédiatement
+sudo timelockctl set-code                # changer le code parent
 ```
 
 Sur l'écran-bouclier (chez l'enfant), vous pouvez aussi taper le code parent

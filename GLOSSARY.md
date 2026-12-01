@@ -76,8 +76,8 @@ _Avoid_ : triche, bypass
 
 ## Traductions
 
-Les interfaces graphiques existent en français, anglais et espagnol. Un terme du glossaire
-se traduit toujours de la même façon :
+Les interfaces graphiques, le paquet d'installation et `timelockctl` existent en français,
+anglais et espagnol. Un terme du glossaire se traduit toujours de la même façon :
 
 | Français | English | Español |
 | --- | --- | --- |

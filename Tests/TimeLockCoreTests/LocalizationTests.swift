@@ -98,7 +98,7 @@ final class LocalizationTests: XCTestCase {
     // MARK: Refus du Gardien
 
     func testFailureCarriesTheCodeAndTheFrenchText() throws {
-        // timelockctl et les interfaces d'une version antérieure lisent `error` : il ne bouge pas.
+        // Les timelockctl et interfaces d'une version antérieure lisent `error` : il ne bouge pas.
         XCTAssertEqual(TLResponse.failure(.wrongCode).error, "Code incorrect")
         XCTAssertEqual(TLResponse.failure(.notConfigured).error, "non configuré")
         XCTAssertEqual(TLResponse.failure(.invalidQuotas).error, "Quotas invalides")
@@ -145,6 +145,151 @@ final class LocalizationTests: XCTestCase {
             XCTAssertEqual(Set(texts).count, TLErrorCode.allCases.count, "\(language)")
             XCTAssertFalse(texts.contains(""), "\(language)")
         }
+    }
+
+    // MARK: Ligne de commande
+
+    /// Ce qui se tape est le même dans toutes les langues : seul ce qui se lit est traduit.
+    func testHelpNamesTheSameCommandLineInEveryLanguage() throws {
+        let commands = ["init", "init", "set-quota", "set-curfew", "set-code",
+                        "extend", "cancel-extend", "unlock-today", "lock-now", "status"]
+        let option = try NSRegularExpression(pattern: "--[a-z]+")
+        for language in TLLanguage.allCases {
+            let help = language.commandLineStrings.help
+            let typed = help.components(separatedBy: "\n").compactMap { line -> String? in
+                // Les lignes de commande sont en retrait ; le titre, lui, commence la ligne.
+                let words = line.split(separator: " ").map(String.init)
+                guard line.hasPrefix("  "), let name = words.firstIndex(of: "timelockctl"),
+                      name <= 1, name + 1 < words.count else { return nil }
+                return words[name + 1]
+            }
+            XCTAssertEqual(typed, commands, "\(language)")
+
+            let options = option.matches(in: help, range: NSRange(help.startIndex..., in: help))
+                .map { String(help[Range($0.range, in: help)!]) }
+            XCTAssertEqual(Set(options), ["--child", "--weekdays", "--weekend", "--assistant"], "\(language)")
+            XCTAssertTrue(help.contains("<mon…sun|weekdays|weekend|all>"), "\(language)")
+            XCTAssertTrue(help.contains("<HH:MM> <HH:MM> | off"), "\(language)")
+            XCTAssertTrue(help.contains("mon tue wed thu fri sat sun"), "\(language)")
+        }
+    }
+
+    func testEachLanguageHasItsOwnHelp() {
+        let helps = TLLanguage.allCases.map { $0.commandLineStrings.help }
+        XCTAssertEqual(Set(helps).count, TLLanguage.allCases.count)
+        XCTAssertTrue(TLLanguage.french.commandLineStrings.help.contains("<durée>"))
+        XCTAssertTrue(TLLanguage.english.commandLineStrings.help.contains("<duration>"))
+        XCTAssertTrue(TLLanguage.spanish.commandLineStrings.help.contains("<duración>"))
+    }
+
+    func testUsageLinesKeepTheCommandLine() {
+        for language in TLLanguage.allCases {
+            let cli = language.commandLineStrings
+            XCTAssertTrue(cli.usageSetQuota.contains("set-quota <mon…sun|weekdays|weekend|all> <"), "\(language)")
+            XCTAssertTrue(cli.usageSetCurfew.contains("set-curfew <HH:MM"), "\(language)")
+            XCTAssertTrue(cli.usageSetCurfew.hasSuffix("| off"), "\(language)")
+            XCTAssertTrue(cli.usageExtend.contains("extend 30"), "\(language)")
+            XCTAssertTrue(cli.setupPostponed.hasSuffix("sudo timelockctl init --assistant"), "\(language)")
+            XCTAssertTrue(cli.configMissing.contains("sudo timelockctl init --child <"), "\(language)")
+            XCTAssertTrue(cli.lockedNow.contains("unlock-today"), "\(language)")
+        }
+    }
+
+    func testCommandLineErrorsCarryTheirPrefix() {
+        XCTAssertEqual(TLLanguage.french.commandLineStrings.error("choix invalide"), "Erreur : choix invalide")
+        XCTAssertEqual(TLLanguage.english.commandLineStrings.error("invalid choice"), "Error: invalid choice")
+        XCTAssertEqual(TLLanguage.spanish.commandLineStrings.error("opción no válida"), "Error: opción no válida")
+    }
+
+    func testCommandLineValuesLandInTheSentences() {
+        for language in TLLanguage.allCases {
+            let cli = language.commandLineStrings
+            XCTAssertTrue(cli.unknownCommand("frobnicate").hasSuffix("frobnicate"), "\(language)")
+            XCTAssertTrue(cli.unknownOption("--zzz").hasSuffix("--zzz"), "\(language)")
+            XCTAssertTrue(cli.invalidDuration(option: "--weekdays").contains("--weekdays"), "\(language)")
+            XCTAssertTrue(cli.accountMissing("leo").contains("leo"), "\(language)")
+            XCTAssertTrue(cli.unknownDay("lun").contains("lun (mon tue wed thu fri sat sun)"), "\(language)")
+            XCTAssertTrue(cli.quotaSet(target: "weekdays", duration: "1 h 30").contains("weekdays"), "\(language)")
+            XCTAssertTrue(cli.quotaSet(target: "weekdays", duration: "1 h 30").hasSuffix("1 h 30"), "\(language)")
+            XCTAssertTrue(cli.curfewSet(from: "07:30", to: "20:30").contains("07:30"), "\(language)")
+            XCTAssertTrue(cli.curfewSet(from: "07:30", to: "20:30").contains("20:30"), "\(language)")
+            XCTAssertTrue(cli.assistantNotFound(path: "/x/timelock-setup").contains("/x/timelock-setup"), "\(language)")
+            XCTAssertTrue(cli.assistantStopped(status: 7).contains("7"), "\(language)")
+            XCTAssertTrue(cli.configWriteFailed(detail: "disque plein").hasSuffix("disque plein"), "\(language)")
+
+            let configured = cli.initDone(child: "leo", weekdayMinutes: 120, weekendMinutes: 180)
+            XCTAssertEqual(configured.components(separatedBy: "\n").count, 2, "\(language)")
+            for value in ["leo", "120 min", "180 min", "set-quota / set-curfew", "timelockctl status"] {
+                XCTAssertTrue(configured.contains(value), "\(language) \(value)")
+            }
+
+            let warning = cli.adminWarning(account: "leo")
+            XCTAssertEqual(warning.components(separatedBy: "\n").count, 2, "\(language)")
+            XCTAssertTrue(warning.contains("leo"), "\(language)")
+        }
+    }
+
+    func testContinuePromptShowsTheLetterThatAnswersYes() {
+        for language in TLLanguage.allCases {
+            let cli = language.commandLineStrings
+            XCTAssertEqual(cli.yesAnswer, cli.yesAnswer.lowercased(), "\(language)")
+            XCTAssertTrue(cli.promptContinueAnyway.contains("(\(cli.yesAnswer)/N)"), "\(language)")
+        }
+    }
+
+    func testStatusLabelsLineUp() {
+        for language in TLLanguage.allCases {
+            let cli = language.commandLineStrings
+            let widths = [cli.statusChildLabel, cli.statusTodayLabel, cli.statusStateLabel].map(\.count)
+            XCTAssertEqual(Set(widths).count, 1, "\(language) \(widths)")
+            XCTAssertTrue(cli.statusChildLabel.hasSuffix(": "), "\(language)")
+        }
+    }
+
+    func testStatusSentences() {
+        let french = TLLanguage.french.commandLineStrings
+        XCTAssertEqual(french.statusToday(used: "45 min", quota: "2 h 00", extensions: nil),
+                       "45 min utilisées / quota 2 h 00")
+        XCTAssertEqual(french.statusToday(used: "45 min", quota: "2 h 00", extensions: "30 min"),
+                       "45 min utilisées / quota 2 h 00 + rallonges 30 min")
+        XCTAssertEqual(french.statusLocked(reason: "curfew"), "🔒 verrouillé (couvre-feu)")
+        XCTAssertEqual(TLLanguage.english.commandLineStrings.statusFree(remaining: "1 h 15"), "✓ free — 1 h 15 left")
+        XCTAssertEqual(TLLanguage.spanish.commandLineStrings.statusLocked(reason: "quota"),
+                       "🔒 bloqueado (cuota agotada)")
+
+        for language in TLLanguage.allCases {
+            let cli = language.commandLineStrings
+            let reasons = ["quota", "curfew", "bypass", "locked"].map { cli.statusLocked(reason: $0) }
+            XCTAssertEqual(Set(reasons).count, 4, "\(language)")
+            // Un motif que cette version ne connaît pas s'affiche tel quel plutôt que de disparaître.
+            XCTAssertTrue(cli.statusLocked(reason: "holiday").contains("(holiday)"), "\(language)")
+            XCTAssertTrue(cli.statusLocked(reason: nil).contains("(?)"), "\(language)")
+            XCTAssertTrue(cli.statusToday(used: "A", quota: "B", extensions: "C").hasSuffix("C"), "\(language)")
+            XCTAssertFalse(cli.statusToday(used: "A", quota: "B", extensions: nil).contains("+"), "\(language)")
+        }
+    }
+
+    /// Sous sudo, la langue est lue dans le dossier personnel du compte qui a tapé la commande.
+    func testAccountLanguagesAreReadFromItsHome() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("timelock-\(UUID().uuidString)")
+        let preferences = home.appendingPathComponent("Library/Preferences")
+        try FileManager.default.createDirectory(at: preferences, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = preferences.appendingPathComponent(".GlobalPreferences.plist")
+
+        XCTAssertNil(tlPreferredLanguages(inHome: home)) // pas de fichier
+
+        func write(_ plist: [String: Any]) throws {
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: file)
+        }
+        try write(["AppleLanguages": ["es-MX", "en-US"], "AppleLocale": "es_MX"])
+        XCTAssertEqual(tlPreferredLanguages(inHome: home), ["es-MX", "en-US"])
+        XCTAssertEqual(TLLanguage.preferred(among: tlPreferredLanguages(inHome: home) ?? []), .spanish)
+
+        try write(["AppleLocale": "fr_FR"]) // compte sans liste de langues
+        XCTAssertNil(tlPreferredLanguages(inHome: home))
+        try write(["AppleLanguages": [String]()])
+        XCTAssertNil(tlPreferredLanguages(inHome: home))
     }
 
     // MARK: Installeur du paquet

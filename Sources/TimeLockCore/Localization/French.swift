@@ -1,6 +1,6 @@
 import Foundation
 
-/// Le français : la langue d'origine de TimeLock, et celle de `timelockctl`.
+/// Le français : la langue d'origine de TimeLock.
 struct TLFrenchStrings: TLStrings {
     // MARK: Commun
 

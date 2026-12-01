@@ -80,4 +80,4 @@ echo "    double-clic sur le paquet : l'installeur ouvre l'assistant (choix de l
 echo "    surveillé dans la liste des comptes, code parent) ;"
 echo "  ou, au Terminal :"
 echo "    sudo installer -pkg TimeLock-$VERSION.pkg -target /"
-echo "    sudo timelockctl init --semaine 2h --weekend 3h"
+echo "    sudo timelockctl init --weekdays 2h --weekend 3h"

@@ -138,7 +138,8 @@ public enum TLErrorCode: String, CaseIterable {
 
 public struct TLResponse: Codable {
     public var ok: Bool
-    /// Le refus en français, pour `timelockctl` et les interfaces d'une version antérieure.
+    /// Le refus en français, pour `timelockctl` et les interfaces d'une version antérieure,
+    /// qui ne lisent pas `errorCode`.
     public var error: String?
     /// La valeur d'un `TLErrorCode`. Une chaîne sur le fil : un code inconnu d'une interface
     /// plus ancienne ne doit pas l'empêcher de lire la réponse.
